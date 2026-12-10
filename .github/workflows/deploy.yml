@@ -31,19 +31,9 @@ jobs:
       - name: Test
         run: node --test
 
+      # Sürümlü adresler + uzun önbellek (_headers); esbuild devDependency olarak kuruluysa küçültme de yapılır.
       - name: Prepare dist/
-        run: |
-          node -e "
-            const fs = require('fs');
-            const path = require('path');
-            fs.rmSync('dist', {recursive:true, force:true});
-            ['index.html', 'src', 'public'].forEach(rel => {
-              const to = path.join('dist', rel);
-              fs.mkdirSync(path.dirname(to), {recursive:true});
-              fs.cpSync(rel, to, {recursive:true});
-            });
-            console.log('dist/ hazirlandi');
-          "
+        run: node scripts/build-dist.mjs
 
       # Cloudflare API'si zaman zaman 5xx döndürüyor; geçici hatada 3 kez dene.
       - name: Deploy via Wrangler

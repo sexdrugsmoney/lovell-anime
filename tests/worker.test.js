@@ -146,3 +146,28 @@ test('Worker yalnızca fragmanı tek TMDB isteğiyle döndürür', async () => {
   assert.deepEqual(d.trailer, {site: 'youtube', key: 'trailer1'});
   assert.equal((await worker.fetch(new Request('https://lovell.example.workers.dev/api/trailer/tv/7'), env)).status, 401);
 });
+
+test('katalog yanıtları edge önbelleğinden gelir; anahtarsız istek ve no-store uçlar önbelleğe girmez', async () => {
+  const stored = new Map();
+  const waits = [];
+  globalThis.caches = {default: {
+    match: async req => stored.get(req.url)?.clone() ?? null,
+    put: async (req, res) => { stored.set(req.url, res); },
+  }};
+  const ctx = {waitUntil: p => waits.push(p)};
+  try {
+    const url = 'https://lovell.example.workers.dev/api/genres?section=anime';
+    assert.equal((await worker.fetch(new Request(url), env, ctx)).status, 401, 'önbellek anahtar kontrolünü atlatmaz');
+    assert.equal(stored.size, 0);
+    const first = await worker.fetch(new Request(url, {headers: {cookie: pass}}), env, ctx);
+    await Promise.all(waits);
+    assert.equal(first.status, 200);
+    assert.ok(stored.has(url), 'herkese açık max-age yanıtı saklanır');
+    stored.set(url, new Response('{"onbellek":true}', {headers: {'content-type': 'application/json', 'cache-control': 'public, max-age=60'}}));
+    assert.deepEqual(await (await worker.fetch(new Request(url, {headers: {cookie: pass}}), env, ctx)).json(), {onbellek: true});
+    await worker.fetch(new Request('https://lovell.example.workers.dev/api/status', {headers: {cookie: pass}}), env, ctx);
+    assert.ok(![...stored.keys()].some(k => k.includes('/api/status')), 'durum ucu önbelleğe alınmaz');
+  } finally {
+    delete globalThis.caches;
+  }
+});

@@ -1,9 +1,9 @@
-import {externalWatchSites} from './data/external-watch-sites.js';
-import {instagramReels} from './data/reels.js';
+import { externalWatchSites } from './data/external-watch-sites.js';
+import { instagramReels } from './data/reels.js';
 // LOVELL istemci uygulaması
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function normTitle(value) {
   return String(value || '').toLocaleLowerCase('en').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|a|an|season|sezon|part|cour|tv|ova|ona|movie|film)\b/g, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -34,10 +34,10 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------------- Kayıt ----------------
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem('lovell.' + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('lovell.' + k, JSON.stringify(v)); } catch {} },
+  set(k, v) { try { localStorage.setItem('lovell.' + k, JSON.stringify(v)); } catch { } },
 };
 const keyOf = a => `${a.kind}:${a.id}`;
-const slim = a => ({kind: a.kind, id: a.id, title: a.title, poster: a.poster, backdrop: a.backdrop, year: a.year, score: a.score, isMovie: a.isMovie || a.kind === 'movie', section: secOf(a), genres: (a.genres || []).slice(0, 4)});
+const slim = a => ({ kind: a.kind, id: a.id, title: a.title, poster: a.poster, backdrop: a.backdrop, year: a.year, score: a.score, isMovie: a.isMovie || a.kind === 'movie', section: secOf(a), genres: (a.genres || []).slice(0, 4) });
 // Eski kayıtlarda bölüm bilgisi yok: o zamanlar site yalnızca anime içeriyordu.
 const secOf = a => a?.section === 'media' ? 'media' : 'anime';
 let myList = store.get('list', []);
@@ -57,7 +57,7 @@ function persistUser() {
   store.set('recent', recent);
 }
 function metaOf(p) {
-  return p ? {name: p.name, color: p.color, avatar: p.avatar || '', prefs: p.prefs && typeof p.prefs === 'object' ? p.prefs : {}, createdAt: p.createdAt, updatedAt: p.updatedAt} : null;
+  return p ? { name: p.name, color: p.color, avatar: p.avatar || '', prefs: p.prefs && typeof p.prefs === 'object' ? p.prefs : {}, createdAt: p.createdAt, updatedAt: p.updatedAt } : null;
 }
 function avatarMarkup(p, large) {
   const letter = (p?.name || '?').slice(0, 1).toLocaleUpperCase('tr');
@@ -78,12 +78,12 @@ function mergeLists(primary, extra) {
   return out.slice(0, 400);
 }
 function mergeProgress(local, remote) {
-  const out = {...(remote || {}), ...(local || {})};
+  const out = { ...(remote || {}), ...(local || {}) };
   for (const [k, stamp] of Object.entries(remote || {})) if ((stamp?.at || 0) > (out[k]?.at || 0)) out[k] = stamp;
   return out;
 }
 function mergeRecent(local, remote) {
-  const out = {...(remote || {}), ...(local || {})};
+  const out = { ...(remote || {}), ...(local || {}) };
   for (const [k, row] of Object.entries(remote || {})) if ((row?.at || 0) > (out[k]?.at || 0)) out[k] = row;
   return out;
 }
@@ -96,12 +96,17 @@ function paintProfile() {
   chip.title = on ? `${name} profili` : 'Profil anahtarı';
   chip.setAttribute('aria-label', on ? `${name} profili` : 'Profil');
   chip.innerHTML = `${avatarMarkup(profile)}<span class="profile-name">${esc(on ? name : 'Profil')}</span>`;
+  const me = $('#side-me');
+  if (me) {
+    me.setAttribute('aria-label', on ? `${name} profili` : 'Profil');
+    me.innerHTML = `${avatarMarkup(profile)}<span class="side-me-name">${esc(on ? name : 'Profil')}</span>`;
+  }
 }
 async function apiSend(path, method, body, key = profileKey) {
-  const headers = {'accept': 'application/json'};
+  const headers = { 'accept': 'application/json' };
   if (body != null) headers['content-type'] = 'application/json';
   if (key) headers['x-lovell-key'] = key;
-  const res = await fetch(path, {method, headers, body: body == null ? undefined : JSON.stringify(body)});
+  const res = await fetch(path, { method, headers, body: body == null ? undefined : JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'İstek başarısız');
@@ -127,7 +132,7 @@ function applyRemote(remote) {
   if (typeof syncBottomNav === 'function') syncBottomNav();
 }
 async function pushOnce(attempt = 0) {
-  const body = {base: syncBase, name: profile?.name, color: profile?.color, avatar: profile?.avatar ?? '', prefs: profile?.prefs || skinPrefs(), list: myList, progress, recent};
+  const body = { base: syncBase, name: profile?.name, color: profile?.color, avatar: profile?.avatar ?? '', prefs: profile?.prefs || skinPrefs(), list: myList, progress, recent };
   try {
     const saved = await apiSend('/api/profile', 'PUT', body);
     syncBase = saved.updatedAt;
@@ -144,7 +149,7 @@ async function pushOnce(attempt = 0) {
       recent = mergeRecent(recent, remote.recent);
       persistUser();
       syncBase = remote.updatedAt;
-      const keep = {name: profile?.name, avatar: profile?.avatar, color: profile?.color};
+      const keep = { name: profile?.name, avatar: profile?.avatar, color: profile?.color };
       profile = metaOf(remote);
       if (keep.name) profile.name = keep.name;
       if (typeof keep.avatar === 'string') profile.avatar = keep.avatar;
@@ -165,7 +170,7 @@ async function runSync() {
       syncAgain = false;
       await pushOnce();
     } while (syncAgain);
-  } catch {}
+  } catch { }
   finally { syncing = false; }
 }
 function scheduleSync() {
@@ -213,7 +218,7 @@ let library = new Set();                    // "kind:id" anahtarları (bilgisaya
 let libraryEpisodes = new Map();            // "kind:id" -> Set("s:e")
 
 function inList(a) { return myList.some(x => keyOf(x) === keyOf(a)); }
-function toggleList(a, {quiet = false} = {}) {
+function toggleList(a, { quiet = false } = {}) {
   const had = inList(a);
   const at = myList.findIndex(x => keyOf(x) === keyOf(a));
   myList = had ? myList.filter(x => keyOf(x) !== keyOf(a)) : [slim(a), ...myList];
@@ -222,7 +227,7 @@ function toggleList(a, {quiet = false} = {}) {
   updateCount();
   syncBottomNav();
   syncListButtons(a);
-  if (!quiet) toast(had ? 'Listeden çıkarıldı' : 'İzleyeceklerime eklendi', had ? 'info' : 'success', had ? {label: 'Geri al', fn: () => { if (!inList(a)) { myList.splice(Math.max(0, at), 0, slim(a)); store.set('list', myList); scheduleSync(); updateCount(); syncListButtons(a); if (/^#\/listem/.test(location.hash)) route(); } }} : null);
+  if (!quiet) toast(had ? 'Listeden çıkarıldı' : 'İzleyeceklerime eklendi', had ? 'info' : 'success', had ? { label: 'Geri al', fn: () => { if (!inList(a)) { myList.splice(Math.max(0, at), 0, slim(a)); store.set('list', myList); scheduleSync(); updateCount(); syncListButtons(a); if (/^#\/listem/.test(location.hash)) route(); } } } : null);
   return !had;
 }
 // Sayfadaki tüm "listeye ekle" düğmelerini (kartlar, vitrin, detay penceresi) aynı anda günceller.
@@ -242,13 +247,13 @@ function updateCount() {
 const SECTIONS = {
   anime: {
     label: 'Anime', search: 'Anime ara', placeholder: 'Anime adı yaz (Türkçe, İngilizce ya da Japonca)',
-    nav: {home: 'Keşfet', kesfet: 'Seriler', filmler: 'Anime filmleri'},
+    nav: { home: 'Keşfet', kesfet: 'Seriler', filmler: 'Anime filmleri' },
     tv: 'Anime serileri', movie: 'Anime filmleri', color: '#0d0b16',
     empty: 'Bir animenin sayfasında “Listeye ekle”ye bastığında burada görünür.',
   },
   media: {
     label: 'Film & Dizi', search: 'Film, dizi ara', placeholder: 'Film ya da dizi adı yaz',
-    nav: {home: 'Ana sayfa', kesfet: 'Diziler', filmler: 'Filmler'},
+    nav: { home: 'Ana sayfa', kesfet: 'Diziler', filmler: 'Filmler' },
     tv: 'Diziler', movie: 'Filmler', color: '#0b0b0b',
     empty: 'Bir film ya da dizinin sayfasında “Listeme ekle”ye bastığında burada görünür.',
   },
@@ -275,8 +280,21 @@ function setSection(next) {
 const withSection = path => path + (path.includes('?') ? '&' : '?') + 'section=' + section;
 
 // ---------------- Animasyon yardımcıları ----------------
-const TAB_INDEX = {anime: 0, media: 1, livetv: 2};
-// Üç bölümlü kayan düğme: seçili sekmeyi ve kaydırıcının yerini ayarlar.
+const TAB_INDEX = { anime: 0, media: 1, livetv: 2, adult: 3 };
+// Dört bölümlü kayan düğme: seçili sekmeyi ve kaydırıcının yerini/genişliğini ayarlar.
+function positionTabGlider() {
+  const bar = $('.top .tab-bar');
+  if (!bar) return;
+  const btn = bar.querySelector('.tab-btn.active') || bar.querySelector('.tab-btn[aria-selected="true"]');
+  if (!btn) return;
+  const br = bar.getBoundingClientRect();
+  const r = btn.getBoundingClientRect();
+  if (!r.width) return;
+  const x = r.left - br.left - bar.clientLeft;
+  bar.style.setProperty('--gx', `${x.toFixed(2)}px`);
+  bar.style.setProperty('--gw', `${r.width.toFixed(2)}px`);
+  bar.classList.add('glider-ready');
+}
 function syncTabs(active) {
   $$('.tab-btn').forEach(b => {
     const on = b.dataset.tab === active;
@@ -284,7 +302,15 @@ function syncTabs(active) {
     b.setAttribute('aria-selected', String(on));
   });
   $('.tab-bar')?.style.setProperty('--i', TAB_INDEX[active] ?? 0);
+  positionTabGlider();
+  requestAnimationFrame(positionTabGlider);
 }
+if (typeof ResizeObserver !== 'undefined') {
+  const tb = $('.top .tab-bar');
+  if (tb) new ResizeObserver(positionTabGlider).observe(tb);
+}
+addEventListener('resize', positionTabGlider, { passive: true });
+document.fonts?.ready?.then(positionTabGlider);
 // Bölüm değişirken tıklanan noktadan yayılan dairesel geçiş (View Transitions API destekleyen tarayıcılarda).
 async function withTransition(ev, fn) {
   if (reduceMotion || !document.startViewTransition) return fn();
@@ -299,12 +325,12 @@ async function withTransition(ev, fn) {
     // Yeni sayfa ilk içeriğini çizene kadar kısa bir süre bekle (en fazla 450 ms).
     await new Promise(res => { const until = Date.now() + 450; const tick = () => (main.querySelector('.loading, .hero-skeleton') && Date.now() < until) ? setTimeout(tick, 40) : res(); tick(); });
   });
-  try { await t.finished; } catch {}
+  try { await t.finished; } catch { }
 }
 // Her sayfa geçişinde içeriğin hafifçe yukarı süzülerek gelmesi.
 function pageEnter() {
   if (reduceMotion || !main.animate) return;
-  main.animate([{opacity: 0, transform: 'translateY(10px)'}, {opacity: 1, transform: 'none'}], {duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)'});
+  main.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2,.7,.2,1)' });
 }
 // Afiş eğimi kapatıldı: sürekli pointermove kart ızgarasını kilitliyordu.
 // Düğmelerde tıklama dalgası.
@@ -316,14 +342,14 @@ document.addEventListener('pointerdown', e => {
   w.className = 'ripple';
   w.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
   b.append(w);
-  w.addEventListener('animationend', () => w.remove(), {once: true});
+  w.addEventListener('animationend', () => w.remove(), { once: true });
 });
 function saveProgress(a, s, e, t, d) {
   if (!(t > 0) || !(d > 0)) return;
-  progress[`${keyOf(a)}:${s}:${e}`] = {t: Math.round(t), d: Math.round(d), at: Date.now()};
+  progress[`${keyOf(a)}:${s}:${e}`] = { t: Math.round(t), d: Math.round(d), at: Date.now() };
   const keys = Object.keys(progress);
   if (keys.length > 600) keys.sort((x, y) => progress[x].at - progress[y].at).slice(0, 100).forEach(k => delete progress[k]);
-  recent[keyOf(a)] = {item: slim(a), s, e, at: Date.now()};
+  recent[keyOf(a)] = { item: slim(a), s, e, at: Date.now() };
   store.set('progress', progress);
   store.set('recent', recent);
   scheduleSync();
@@ -353,7 +379,7 @@ const CACHE_TTL = {
 };
 const apiInflight = new Map(); // aynı isteği iki kez atmamak için (ön yükleme + tıklama)
 // Üstte ince yükleme çubuğu: istek 150 ms'den uzun sürerse görünür.
-const busy = {n: 0, t: 0};
+const busy = { n: 0, t: 0 };
 function busyStart(quiet) {
   if (quiet) return;
   if (++busy.n === 1) { clearTimeout(busy.t); busy.t = setTimeout(() => document.documentElement.classList.add('loading-bar'), 150); }
@@ -362,7 +388,7 @@ function busyEnd(quiet) {
   if (quiet) return;
   if (--busy.n <= 0) { busy.n = 0; clearTimeout(busy.t); const root = document.documentElement; if (root.classList.contains('loading-bar')) { root.classList.add('loading-done'); setTimeout(() => root.classList.remove('loading-bar', 'loading-done'), 380); } }
 }
-async function api(path, timeout = 20000, {quiet = false} = {}) {
+async function api(path, timeout = 20000, { quiet = false } = {}) {
   const ttl = Object.entries(CACHE_TTL).find(([k]) => path.startsWith(k))?.[1];
   if (ttl) {
     const hit = apiCache.get(path);
@@ -377,24 +403,24 @@ async function api(path, timeout = 20000, {quiet = false} = {}) {
   return run;
 }
 // Arka planda sessizce önceden yükle (hata gösterilmez).
-const prefetch = path => api(path, 20000, {quiet: true}).catch(() => {});
+const prefetch = path => api(path, 20000, { quiet: true }).catch(() => { });
 async function apiFetch(path, timeout, ttl) {
-  const r = await fetch(path, {signal: AbortSignal.timeout(timeout)});
+  const r = await fetch(path, { signal: AbortSignal.timeout(timeout) });
   const data = await r.json().catch(() => ({}));
   if (r.status === 401) { profileKey = ''; store.set('profileKey', ''); document.documentElement.dataset.locked = '1'; }
-  if (!r.ok) throw Object.assign(Error(data.error || `HTTP ${r.status}`), {data, status: r.status});
+  if (!r.ok) throw Object.assign(Error(data.error || `HTTP ${r.status}`), { data, status: r.status });
   if (ttl) {
     if (apiCache.size >= 200) {
       // LRU basit: en eski girişi sil
       apiCache.delete(apiCache.keys().next().value);
     }
-    apiCache.set(path, {data, expires: Date.now() + ttl * 1000});
+    apiCache.set(path, { data, expires: Date.now() + ttl * 1000 });
   }
   return data;
 }
-const score = n => n ? n.toLocaleString('tr-TR', {minimumFractionDigits: 1, maximumFractionDigits: 1}) : '';
+const score = n => n ? n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '';
 const fmtTime = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
-const fmtDate = d => { try { return new Date(d).toLocaleDateString('tr-TR', {day: 'numeric', month: 'long', year: 'numeric'}); } catch { return ''; } };
+const fmtDate = d => { try { return new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch { return ''; } };
 const watchHref = (a, s, e) => `#/izle/${a.kind}/${a.id}${s ? `?s=${s}&e=${e}` : ''}`;
 const isMovie = a => a.kind === 'movie' || a.isMovie;
 const STAR = '<svg class="star" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 7.6 4.2l3.7.4-2.8 2.5.8 3.7L6 8.9 2.7 10.8l.8-3.7L.7 4.6l3.7-.4z"/></svg>';
@@ -415,11 +441,11 @@ const EMPTY_ICONS = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>',
   tv: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="m9 2.5 3 3 3-3M8 21h8"/>',
 };
-function emptyState({icon = 'lost', title, text = '', actions = '', cls = ''}) {
+function emptyState({ icon = 'lost', title, text = '', actions = '', cls = '' }) {
   return `<div class="state state-rich ${cls}"><span class="state-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${EMPTY_ICONS[icon] || EMPTY_ICONS.lost}</svg></span><h2>${esc(title)}</h2>${text ? `<p>${text}</p>` : ''}${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
 }
 // Yayın durumu (TMDB ve AniList değerleri)
-const STATUS_TR = {'Returning Series': ['Devam ediyor', 'on'], 'In Production': ['Yapımda', 'soon'], Planned: ['Planlandı', 'soon'], 'Post Production': ['Yapım sonrası', 'soon'], Ended: ['Tamamlandı', ''], Canceled: ['İptal edildi', 'off'], Released: ['Yayında', ''], Rumored: ['Söylenti', 'soon'], RELEASING: ['Devam ediyor', 'on'], FINISHED: ['Tamamlandı', ''], NOT_YET_RELEASED: ['Yakında', 'soon'], CANCELLED: ['İptal edildi', 'off'], HIATUS: ['Ara verdi', 'off']};
+const STATUS_TR = { 'Returning Series': ['Devam ediyor', 'on'], 'In Production': ['Yapımda', 'soon'], Planned: ['Planlandı', 'soon'], 'Post Production': ['Yapım sonrası', 'soon'], Ended: ['Tamamlandı', ''], Canceled: ['İptal edildi', 'off'], Released: ['Yayında', ''], Rumored: ['Söylenti', 'soon'], RELEASING: ['Devam ediyor', 'on'], FINISHED: ['Tamamlandı', ''], NOT_YET_RELEASED: ['Yakında', 'soon'], CANCELLED: ['İptal edildi', 'off'], HIATUS: ['Ara verdi', 'off'] };
 const daysUntil = d => Math.round((new Date(d + 'T00:00:00') - new Date(new Date().toDateString())) / 864e5);
 const whenLabel = d => { const n = daysUntil(d); return n <= 0 ? 'bugün' : n === 1 ? 'yarın' : n < 7 ? `${n} gün sonra` : fmtDate(d); };
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'az önce'; if (m < 60) return `${m} dk önce`; const h = Math.round(m / 60); if (h < 24) return `${h} saat önce`; const d = Math.round(h / 24); return d < 7 ? `${d} gün önce` : fmtDate(t); };
@@ -429,7 +455,7 @@ function imgFallback(root = document) {
   $$('img[data-fb]', root).forEach(img => {
     if (img.dataset.bound) return;
     img.dataset.bound = 1;
-    img.addEventListener('error', () => { img.closest('.card-img, .wide-img, .land-img, .hero-bg, .hero-poster, .thumb, .person-img, .stage-skel')?.classList.add('noimg'); img.remove(); }, {once: true});
+    img.addEventListener('error', () => { img.closest('.card-img, .wide-img, .land-img, .hero-bg, .hero-poster, .thumb, .person-img, .stage-skel')?.classList.add('noimg'); img.remove(); }, { once: true });
   });
 }
 
@@ -474,9 +500,10 @@ function wideCard(r, opts) {
   const pct = p ? Math.min(100, p.t / p.d * 100) : 0;
   const done = pct > 90;
   remember(a);
+  const left = p && !done && p.d > p.t ? `<span class="wide-left">${fmtTime(p.d - p.t)} kaldı</span>` : '';
+  const info = `<span class="wide-info" aria-hidden="true"><small>${isMovie(a) ? 'Film' : `S${r.s} · B${r.e}`}</small><b>${esc(a.title)}</b></span>`;
   return `<a class="wide" href="${watchHref(a, r.s, r.e)}">
-    <span class="wide-img">${a.backdrop || a.poster ? `<img src="${esc(a.backdrop || a.poster)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}<span class="wide-play">${PLAY}</span>${done ? '<span class="wide-done">İzlendi</span>' : ''}<span class="qa-btn qa-forget" role="button" tabindex="-1" data-forget="${keyOf(a)}" aria-label="Bu satırdan kaldır"><svg class="ln" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span></span>
-    <span class="bar"><i style="width:${pct}%"></i></span>
+    <span class="wide-img">${a.backdrop || a.poster ? `<img src="${esc(a.backdrop || a.poster)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}${left}${info}<span class="wide-play">${PLAY}</span>${done ? '<span class="wide-done">İzlendi</span>' : ''}<span class="qa-btn qa-forget" role="button" tabindex="-1" data-forget="${keyOf(a)}" aria-label="Bu satırdan kaldır"><svg class="ln" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg></span><span class="bar"><i style="width:${pct}%"></i></span></span>
     <span class="card-title">${esc(a.title)}</span>
     <span class="card-meta">${isMovie(a) ? 'Film' : `${r.s}. sezon, ${r.e}. bölüm`}${opts?.ago ? ` <span>${ago(r.at)}</span>` : p && !done ? ` <span>${fmtTime(p.d - p.t)} kaldı</span>` : ''}</span>
   </a>`;
@@ -489,10 +516,10 @@ function castShelf(a) {
     <div class="row row-cast">${a.cast.map((c, i) => `<div class="person" style="--d:${Math.min(i, 10) * 40}ms"><span class="person-img">${c.photo ? `<img src="${esc(c.photo)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}<span class="person-ph">${esc(initials(c.name))}</span></span><strong>${esc(c.name)}</strong>${c.role ? `<small>${esc(c.role)}</small>` : ''}</div>`).join('')}</div>
   </section>`;
 }
-function shelf({title, items, more, wide, layout}) {
+function shelf({ title, items, more, wide, layout }) {
   if (!items?.length) return '';
   layout = wide ? 'wide' : layout || (section === 'media' ? 'land' : 'poster');
-  const render = {wide: wideCard, land: landCard, rank: rankCard, poster: card}[layout] || card;
+  const render = { wide: wideCard, land: landCard, rank: rankCard, poster: card }[layout] || card;
   return `<section class="shelf shelf-${layout}">
     <div class="shelf-head"><h2>${layout === 'rank' ? '<span class="top10" aria-hidden="true">TOP<b>10</b></span>' : ''}${esc(title)}</h2><div class="shelf-tools">${more ? `<a class="more" href="${more}">Tümünü gör<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></a>` : ''}<button class="arrow" data-dir="-1" aria-label="Geri kaydır"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button><button class="arrow" data-dir="1" aria-label="İleri kaydır"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button></div></div>
     <div class="row row-${layout}">${items.map(render).join('')}</div>
@@ -506,22 +533,22 @@ function bindShelves(root = main) {
       prev.disabled = row.scrollLeft < 8;
       next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 8;
     };
-    $$('.arrow', s).forEach(b => b.onclick = () => row.scrollBy({left: Number(b.dataset.dir) * row.clientWidth * 0.85, behavior: reduceMotion ? 'auto' : 'smooth'}));
-    row.addEventListener('scroll', update, {passive: true});
+    $$('.arrow', s).forEach(b => b.onclick = () => row.scrollBy({ left: Number(b.dataset.dir) * row.clientWidth * 0.85, behavior: reduceMotion ? 'auto' : 'smooth' }));
+    row.addEventListener('scroll', update, { passive: true });
     requestAnimationFrame(update);
   });
 }
 function loading(text = 'Yükleniyor') { return `<div class="loading" role="status"><span class="spin"></span>${esc(text)}</div>`; }
 function errorBox(e, retry = true) {
   const offline = !navigator.onLine;
-  return emptyState({icon: 'lost', title: offline ? 'İnternet bağlantısı yok' : 'Veriler yüklenemedi', text: offline ? 'Bağlantın geri geldiğinde sayfa kendiliğinden yenilenebilir; ya da aşağıdan tekrar dene.' : `${esc(e.message)}. İnternet bağlantını kontrol edip tekrar dene.${CLOUD ? '' : ' Sorun sürerse terminalde <code>npm run doctor</code> komutunu çalıştır.'}`, actions: retry ? '<button class="btn btn-play" type="button" data-retry>Tekrar dene</button>' : ''});
+  return emptyState({ icon: 'lost', title: offline ? 'İnternet bağlantısı yok' : 'Veriler yüklenemedi', text: offline ? 'Bağlantın geri geldiğinde sayfa kendiliğinden yenilenebilir; ya da aşağıdan tekrar dene.' : `${esc(e.message)}. İnternet bağlantını kontrol edip tekrar dene.${CLOUD ? '' : ' Sorun sürerse terminalde <code>npm run doctor</code> komutunu çalıştır.'}`, actions: retry ? '<button class="btn btn-play" type="button" data-retry>Tekrar dene</button>' : '' });
 }
 // "Tekrar dene" düğmeleri sayfayı baştan yüklemeden yalnızca o görünümü yeniden açar.
 document.addEventListener('click', e => { if (e.target.closest?.('[data-retry]')) { apiCache.clear(); route(); } });
 
 // ---------------- Skeleton helpers ----------------
 function skeletonGrid(count = 12) {
-  return `<div class="grid">${Array.from({length: count}, () => `<div class="card card-skeleton"><span class="card-img skeleton" style="aspect-ratio:2/3"></span><span class="skeleton" style="height:14px;margin-top:8px;border-radius:4px"></span><span class="skeleton" style="height:12px;margin-top:6px;width:60%;border-radius:4px"></span></div>`).join('')}</div>`;
+  return `<div class="grid">${Array.from({ length: count }, () => `<div class="card card-skeleton"><span class="card-img skeleton" style="aspect-ratio:2/3"></span><span class="skeleton" style="height:14px;margin-top:8px;border-radius:4px"></span><span class="skeleton" style="height:12px;margin-top:6px;width:60%;border-radius:4px"></span></div>`).join('')}</div>`;
 }
 
 // ---------------- IntersectionObserver kart animasyonu ----------------
@@ -532,7 +559,7 @@ function observeCards(root = document) {
   if (_cardIo) { _cardIo.disconnect(); _cardIo = null; }
   const io = new IntersectionObserver((entries) => {
     entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); } });
-  }, {threshold: 0.08});
+  }, { threshold: 0.08 });
   _cardIo = io;
   // Aynı satırdaki kartlar sırayla (kademeli) belirir.
   $$('.card, .wide, .land, .rank', root).forEach(c => {
@@ -550,7 +577,7 @@ function heroView(items) {
   return `<section class="hero" aria-roledescription="carousel" aria-label="Öne çıkanlar">
     <div class="hero-bg"></div>
     <div class="hero-shade"></div>
-    ${section === 'anime' ? `<div class="petals" aria-hidden="true">${Array.from({length: 14}, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div><p class="hero-native" lang="ja" aria-hidden="true" hidden></p><div class="hero-poster" aria-hidden="true"></div>` : ''}
+    ${section === 'anime' ? `<div class="petals" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--k:${k}"></i>`).join('')}</div><p class="hero-native" lang="ja" aria-hidden="true" hidden></p><div class="hero-poster" aria-hidden="true"></div>` : ''}
     <div class="hero-body"></div>
     <div class="hero-strip" role="tablist">${items.map((a, i) => `<button role="tab" class="thumb" data-i="${i}" aria-label="${esc(a.title)}">${a.backdrop ? `<img src="${esc(a.backdrop)}" alt="" data-fb>` : ''}<i></i></button>`).join('')}</div>
   </section>`;
@@ -566,12 +593,12 @@ function bindHero(items) {
     const bg = $('.hero-bg', hero);
     if (a.backdrop) {
       const img = document.createElement('img');
-      Object.assign(img, {src: a.backdrop, alt: '', decoding: 'async'});
+      Object.assign(img, { src: a.backdrop, alt: '', decoding: 'async' });
       img.dataset.fb = '';
       img.className = 'hero-img';
       const done = () => { $$('img', bg).forEach(o => o !== img && o.classList.add('out')); setTimeout(() => $$('img.out', bg).forEach(o => o.remove()), 1200); };
-      img.addEventListener('load', done, {once: true});
-      img.addEventListener('error', done, {once: true});
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
       bg.append(img);
     } else bg.innerHTML = '';
     const anime = section === 'anime';
@@ -584,6 +611,10 @@ function bindHero(items) {
       <div class="actions"><a class="btn btn-play" href="${watchHref(a)}">${PLAY}${anime ? 'İzlemeye başla' : 'Oynat'}</a><button class="btn btn-ghost" data-save data-list="${keyOf(a)}" data-label="${anime ? 'Listeye ekle' : 'Listem'}">${inList(a) ? CHECK + 'Listende' : PLUS + (anime ? 'Listeye ekle' : 'Listem')}</button><button class="btn btn-ghost btn-info" type="button" data-info="${keyOf(a)}" aria-label="Daha fazla bilgi">${INFO}<span>Daha fazla bilgi</span></button></div>`;
     remember(a);
     ambientFrom(a.backdrop || a.poster, hero);
+    // Sayfanın sıcak arka planı vitrindeki görselin rengini alır (CSS: .fx, --page-amb).
+    // ambientColor "r g b" döndürür; CSS rengi olsun diye rgb() içine alınır.
+    ambientColor(a.backdrop || a.poster).then(c => { if (c && document.contains(hero)) { const col = `rgb(${c})`; document.documentElement.style.setProperty('--page-amb', col); store.set('hubAmb', col); } }).catch(() => { });
+    if (i === 0 && a.backdrop) store.set('hubArt', a.backdrop);   // araç kutusundaki "İzle" kartının arka planı
     const jp = $('.hero-native', hero);
     if (jp) { jp.textContent = native; jp.hidden = !native; }
     const pc = $('.hero-poster', hero);
@@ -598,8 +629,8 @@ function bindHero(items) {
   $$('.thumb', hero).forEach(t => t.onclick = () => show(Number(t.dataset.i)));
   // Dokunmatik ekranda sağa / sola kaydırarak vitrini değiştir.
   let sx = null;
-  hero.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive: true});
-  hero.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1)); }, {passive: true});
+  hero.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  hero.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1)); }, { passive: true });
   show(0);
 }
 
@@ -624,17 +655,17 @@ async function viewHome(v) {
   const used = new Set(['top10', ...(media ? ['tv-new', 'movie-new'] : ['season'])]);
   const rest = shelves.filter(s => !used.has(s.id));
   const featured = featuredRow(media
-    ? [{tag: 'Trendde', items: top}, {tag: 'Yeni dizi', items: byId('tv-new')}, {tag: 'Vizyonda yeni', items: byId('movie-new')}]
-    : [{tag: 'Bu sezon', items: byId('season')}, {tag: 'Trendde', items: top}], hero);
+    ? [{ tag: 'Trendde', items: top }, { tag: 'Yeni dizi', items: byId('tv-new') }, { tag: 'Vizyonda yeni', items: byId('movie-new') }]
+    : [{ tag: 'Bu sezon', items: byId('season') }, { tag: 'Trendde', items: top }], hero);
 
   main.innerHTML = `${heroView(hero)}
     <div class="page page-home tab-content-enter">
-      ${shelf({title: section === 'anime' ? 'Kaldığın bölümden devam et' : 'İzlemeye devam et', items: recents, wide: true})}
+      ${shelf({ title: section === 'anime' ? 'Kaldığın bölümden devam et' : 'İzlemeye devam et', items: recents, wide: true })}
       ${featured}
       ${freshAndTop(fresh, top)}
       ${forYouShelf(shelves, recents, listed)}
       ${rest.slice(0, 2).map(shelf).join('')}
-      ${shelf({title: 'Listem', items: listed, more: '#/listem', layout: media ? 'land' : 'poster'})}
+      ${shelf({ title: 'Listem', items: listed, more: '#/listem', layout: media ? 'land' : 'poster' })}
       ${discoverBlock()}
       ${reelsTeaser()}
       ${rest.slice(2).map(shelf).join('')}
@@ -653,7 +684,7 @@ const firstLine = t => {
   const s = String(t || '').split(/(?<=[.!?…])\s/)[0] || '';
   return s.length > 90 ? s.slice(0, 88).replace(/\s+\S*$/, '') + '…' : s;
 };
-const shuffled = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const shuffled = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const arrows = '<button class="arrow" data-dir="-1" aria-label="Geri kaydır"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5"/></svg></button><button class="arrow" data-dir="1" aria-label="İleri kaydır"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>';
 
 // Gruplardan sırayla (her birinden en fazla 3) görseli olan başlıklar; vitrinde zaten olanlar atlanır.
@@ -665,7 +696,7 @@ function featuredRow(groups, hero = []) {
       if (out.length >= 3) break;
       if (!a?.backdrop || seen.has(keyOf(a))) continue;
       seen.add(keyOf(a));
-      out.push({a, tag: g.tag});
+      out.push({ a, tag: g.tag });
     }
     return out;
   });
@@ -674,12 +705,12 @@ function featuredRow(groups, hero = []) {
   if (list.length < 3) return '';
   return `<section class="shelf shelf-ft" aria-labelledby="ft-h">
     <div class="shelf-head"><h2 id="ft-h">Öne çıkanlar</h2><div class="shelf-tools">${arrows}</div></div>
-    <div class="row row-ft">${list.map(({a, tag}) => {
-      remember(a);
-      const r = recent[keyOf(a)];
-      const cta = isMovie(a) ? 'Filmi izle' : r ? `${r.s}. Sezon ${r.e}. Bölüm` : '1. Sezon 1. Bölüm';
-      const genre = (a.genres || [])[0];
-      return `<article class="ft">
+    <div class="row row-ft">${list.map(({ a, tag }) => {
+    remember(a);
+    const r = recent[keyOf(a)];
+    const cta = isMovie(a) ? 'Filmi izle' : r ? `${r.s}. Sezon ${r.e}. Bölüm` : '1. Sezon 1. Bölüm';
+    const genre = (a.genres || [])[0];
+    return `<article class="ft">
         <p class="ft-tag">${esc([tag, genre].filter(Boolean).join(' · '))}</p>
         <p class="ft-line">${esc(firstLine(a.overview) || a.title)}</p>
         <a class="ft-card" href="${watchHref(a, r?.s, r?.e)}">
@@ -690,7 +721,7 @@ function featuredRow(groups, hero = []) {
           <span class="ft-cta">${PLAY}${esc(cta)}</span>
         </a>
       </article>`;
-    }).join('')}</div>
+  }).join('')}</div>
   </section>`;
 }
 
@@ -720,11 +751,13 @@ function freshAndTop(fresh, top) {
     </section>` : ''}
     ${top.length ? `<section class="dz-panel dz-top" aria-labelledby="dz-top-h">
       <div class="dz-head"><h2 id="dz-top-h">En çok izlenenler</h2><span class="dz-sub">${media ? 'Bu hafta' : 'Şu an'}</span></div>
-      <ol class="dz-rank">${top.slice(0, 10).map((a, i) => { remember(a); return `<li><a href="${watchHref(a)}">
+      <ol class="dz-rank">${top.slice(0, 10).map((a, i) => {
+    remember(a); return `<li><a href="${watchHref(a)}">
         <span class="dz-n">${i + 1}</span>
         <span class="dz-thumb">${a.poster ? `<img src="${esc(a.poster)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}</span>
         <span class="dz-name"><b>${esc(a.title)}</b><small>${esc([a.year, kindLabel(a)].filter(Boolean).join(' · '))}${a.score ? ` · ★ ${score(a.score)}` : ''}</small></span>
-      </a></li>`; }).join('')}</ol>
+      </a></li>`;
+  }).join('')}</ol>
     </section>` : ''}
   </div>`;
 }
@@ -733,7 +766,7 @@ function bindFresh(fresh, v) {
   if (!panel) return;
   const items = fresh.filter((a, i, all) => all.findIndex(b => keyOf(b) === keyOf(a)) === i);
   const year = String(new Date().getFullYear());
-  const st = {f: 'all', g: '', year: false, page: 0};
+  const st = { f: 'all', g: '', year: false, page: 0 };
   const pass = a => (st.f === 'all' || (st.f === 'top' ? Number(a.score) >= 7.5 : (st.f === 'movie') === isMovie(a)))
     && (!st.g || (a.genres || []).includes(st.g))
     && (!st.year || String(a.year || '').startsWith(year));
@@ -764,7 +797,7 @@ function bindFresh(fresh, v) {
 
 let genres = [];
 // Tür düğmeleri: her türün kendi renk tonu var (bölüm temasıyla karışır).
-const GENRE_HUE = {aksiyon: 4, macera: 28, komedi: 48, dram: 330, fantastik: 270, 'bilim-kurgu': 200, gizem: 250, romantik: 340, korku: 0, spor: 140, 'gunluk-yasam': 95, dogaustu: 290, suc: 15, gerilim: 355, animasyon: 175, belgesel: 120, aile: 60, savas: 30, tarih: 38, western: 24, mecha: 210, psikolojik: 265, muzik: 300, isekai: 160, shounen: 12, seinen: 220};
+const GENRE_HUE = { aksiyon: 4, macera: 28, komedi: 48, dram: 330, fantastik: 270, 'bilim-kurgu': 200, gizem: 250, romantik: 340, korku: 0, spor: 140, 'gunluk-yasam': 95, dogaustu: 290, suc: 15, gerilim: 355, animasyon: 175, belgesel: 120, aile: 60, savas: 30, tarih: 38, western: 24, mecha: 210, psikolojik: 265, muzik: 300, isekai: 160, shounen: 12, seinen: 220 };
 function discoverBlock() {
   if (!genres.length) return '';
   return `<section class="dz-discover" id="dz-disc" aria-labelledby="dz-disc-h">
@@ -787,10 +820,10 @@ function bindDiscover(v) {
     $$('.dz-genre', box).forEach(b => { const on = b.dataset.genre === slug; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
     const kind = section === 'media' && !g.tv ? 'movie' : 'tv';
     $('#dz-all', box).href = `${kind === 'movie' ? '#/filmler' : '#/kesfet'}?tur=${encodeURIComponent(slug)}`;
-    picks.innerHTML = Array.from({length: 6}, () => '<span class="skeleton sk-poster"></span>').join('');
+    picks.innerHTML = Array.from({ length: 6 }, () => '<span class="skeleton sk-poster"></span>').join('');
     try {
       const page = reroll ? 1 + Math.floor(Math.random() * 3) : 1;
-      const d = await api(`/api/browse?${new URLSearchParams({kind, genre: slug, sort: 'rating', page: String(page), q: '', section})}`);
+      const d = await api(`/api/browse?${new URLSearchParams({ kind, genre: slug, sort: 'rating', page: String(page), q: '', section })}`);
       if (my !== gen || v !== routeId) return;
       const list = shuffled((d.items || []).filter(a => a.poster)).slice(0, 6);
       picks.innerHTML = list.length ? list.map(card).join('') : '<p class="muted dz-empty">Bu türde başlık bulunamadı.</p>';
@@ -812,7 +845,7 @@ function reelsTeaser() {
   </a>`;
 }
 function homeSkeleton() {
-  const row = n => `<div class="shelf"><span class="skeleton" style="height:22px;width:220px;margin-bottom:16px"></span><div class="row row-${section === 'media' ? 'land' : 'poster'}">${Array.from({length: n}, () => `<span class="skeleton sk-${section === 'media' ? 'land' : 'poster'}"></span>`).join('')}</div></div>`;
+  const row = n => `<div class="shelf"><span class="skeleton" style="height:22px;width:220px;margin-bottom:16px"></span><div class="row row-${section === 'media' ? 'land' : 'poster'}">${Array.from({ length: n }, () => `<span class="skeleton sk-${section === 'media' ? 'land' : 'poster'}"></span>`).join('')}</div></div>`;
   return `<div class="hero hero-skeleton"><div class="hero-shade"></div></div><div class="page page-home" role="status" aria-label="Yükleniyor">${row(8)}${row(8)}</div>`;
 }
 // "Senin için": listendeki ve izlediklerindeki türlere göre ana sayfadaki başlıkları puanlar.
@@ -824,10 +857,10 @@ function forYouShelf(shelves, recents, listed) {
   if (!weight.size) return '';
   const seen = new Set(seeds.map(keyOf)), pool = new Map();
   shelves.forEach(sh => sh.items.forEach(a => { if (!seen.has(keyOf(a)) && !pool.has(keyOf(a))) pool.set(keyOf(a), a); }));
-  const ranked = [...pool.values()].map(a => ({a, w: (a.genres || []).reduce((t, g) => t + (weight.get(g) || 0), 0) + (a.score || 0) / 10})).filter(x => x.w >= 1.5).sort((x, y) => y.w - x.w).slice(0, 18).map(x => x.a);
+  const ranked = [...pool.values()].map(a => ({ a, w: (a.genres || []).reduce((t, g) => t + (weight.get(g) || 0), 0) + (a.score || 0) / 10 })).filter(x => x.w >= 1.5).sort((x, y) => y.w - x.w).slice(0, 18).map(x => x.a);
   if (ranked.length < 4) return '';
   const top = [...weight.entries()].sort((x, y) => y[1] - x[1]).slice(0, 2).map(([g]) => g.toLocaleLowerCase('tr'));
-  return shelf({title: `Senin için: ${top.join(' ve ')} sevenlere`, items: ranked, layout: section === 'media' ? 'land' : 'poster'}).replace('class="shelf ', 'class="shelf shelf-foryou ');
+  return shelf({ title: `Senin için: ${top.join(' ve ')} sevenlere`, items: ranked, layout: section === 'media' ? 'land' : 'poster' }).replace('class="shelf ', 'class="shelf shelf-foryou ');
 }
 async function loadGenres() {
   try { genres = await api(withSection('/api/genres')); } catch { genres = []; }
@@ -838,7 +871,7 @@ const SORTS = [['popular', 'Popüler'], ['season', 'Yeni çıkanlar'], ['rating'
 async function viewBrowse(v, kind, params) {
   const genre = params.get('tur') || '', sort = params.get('sirala') || 'popular', q = params.get('ara') || '';
   const base = kind === 'movie' ? '#/filmler' : '#/kesfet';
-  const link = o => { const p = new URLSearchParams({tur: genre, sirala: sort, ara: q, ...o}); [...p.keys()].forEach(k => !p.get(k) && p.delete(k)); return base + (p.toString() ? '?' + p : ''); };
+  const link = o => { const p = new URLSearchParams({ tur: genre, sirala: sort, ara: q, ...o });[...p.keys()].forEach(k => !p.get(k) && p.delete(k)); return base + (p.toString() ? '?' + p : ''); };
   const media = section === 'media';
   const kindGenres = genres.filter(g => g[kind] !== false);
   const sorts = media ? [['popular', 'Popüler'], ['season', kind === 'movie' ? 'Vizyondan yeni' : 'Yeni sezonlar'], ['rating', 'En yüksek puan'], ['new', 'En yeni']] : SORTS;
@@ -854,7 +887,7 @@ async function viewBrowse(v, kind, params) {
       </div>
       <form class="filter-search" role="search"><input name="ara" type="search" value="${esc(q)}" placeholder="${esc(S()[kind])} içinde ara" aria-label="Ara"></form></header>
     <div class="filters">
-      <div class="chips" role="list"><a role="listitem" class="chip ${!genre ? 'on' : ''}" href="${link({tur: ''})}">Hepsi</a>${kindGenres.map(g => `<a role="listitem" class="chip ${genre === g.slug ? 'on' : ''}" href="${link({tur: g.slug})}">${esc(g.name)}</a>`).join('')}</div>
+      <div class="chips" role="list"><a role="listitem" class="chip ${!genre ? 'on' : ''}" href="${link({ tur: '' })}">Hepsi</a>${kindGenres.map(g => `<a role="listitem" class="chip ${genre === g.slug ? 'on' : ''}" href="${link({ tur: g.slug })}">${esc(g.name)}</a>`).join('')}</div>
       <label class="select">Sırala <select id="sort">${sorts.map(([k, t]) => `<option value="${k}" ${k === sort ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <div class="grid ${media ? 'grid-land' : ''}" id="grid"></div>
@@ -862,8 +895,8 @@ async function viewBrowse(v, kind, params) {
   </div>`;
   $$('[data-noop]').forEach(a => a.onclick = e => e.preventDefault());
   bindShuffle();
-  $('#sort').onchange = e => location.hash = link({sirala: e.target.value});
-  $('.filter-search').onsubmit = e => { e.preventDefault(); location.hash = link({ara: e.target.ara.value.trim()}); };
+  $('#sort').onchange = e => location.hash = link({ sirala: e.target.value });
+  $('.filter-search').onsubmit = e => { e.preventDefault(); location.hash = link({ ara: e.target.ara.value.trim() }); };
   let page = 1;
   let loadingMore = false;
   const load = async () => {
@@ -872,13 +905,13 @@ async function viewBrowse(v, kind, params) {
     if (_scrollIo) { _scrollIo.disconnect(); _scrollIo = null; }
     loadingMore = true;
     if (page === 1) {
-      $('#grid').innerHTML = media ? Array.from({length: 12}, () => '<span class="skeleton sk-land"></span>').join('') : skeletonGrid().replace(/^<div class="grid">|<\/div>$/g, '');
+      $('#grid').innerHTML = media ? Array.from({ length: 12 }, () => '<span class="skeleton sk-land"></span>').join('') : skeletonGrid().replace(/^<div class="grid">|<\/div>$/g, '');
       $('#more-wrap').innerHTML = '';
     } else {
       $('#more-wrap').innerHTML = loading();
     }
     try {
-      const d = await api(`/api/browse?${new URLSearchParams({kind, genre, sort, page, q, section})}`);
+      const d = await api(`/api/browse?${new URLSearchParams({ kind, genre, sort, page, q, section })}`);
       if (v !== routeId) return;
       if (page === 1) $('#grid').innerHTML = '';
       $('#grid').insertAdjacentHTML('beforeend', d.items.map(gridCard).join(''));
@@ -887,7 +920,7 @@ async function viewBrowse(v, kind, params) {
       setStatus(d.source);
       const none = page === 1 && !d.items.length;
       if (none) {
-        $('#more-wrap').innerHTML = emptyState({icon: 'search', title: q ? `“${esc(q)}” için sonuç yok` : 'Bu filtrede başlık yok', text: q ? 'Yazımı kontrol et ya da orijinal adıyla aramayı dene.' : 'Başka bir tür ya da sıralama dene.', actions: `<a class="btn btn-play" href="${base}">Filtreleri temizle</a>${q ? `<button class="btn btn-ghost" type="button" data-search-q="${esc(q)}">Tüm sitede ara</button>` : ''}`});
+        $('#more-wrap').innerHTML = emptyState({ icon: 'search', title: q ? `“${esc(q)}” için sonuç yok` : 'Bu filtrede başlık yok', text: q ? 'Yazımı kontrol et ya da orijinal adıyla aramayı dene.' : 'Başka bir tür ya da sıralama dene.', actions: `<a class="btn btn-play" href="${base}">Filtreleri temizle</a>${q ? `<button class="btn btn-ghost" type="button" data-search-q="${esc(q)}">Tüm sitede ara</button>` : ''}` });
         $('[data-search-q]', $('#more-wrap'))?.addEventListener('click', ev => { openSearch(); si.value = ev.currentTarget.dataset.searchQ; si.dispatchEvent(new Event('input')); });
         loadingMore = false;
         return;
@@ -898,7 +931,7 @@ async function viewBrowse(v, kind, params) {
         const sentinel = $('#scroll-sentinel');
         _scrollIo = new IntersectionObserver(entries => {
           if (entries[0].isIntersecting && !loadingMore) { page++; load(); }
-        }, {rootMargin: '200px'});
+        }, { rootMargin: '200px' });
         _scrollIo.observe(sentinel);
       } else {
         $('#more-wrap').innerHTML = '';
@@ -926,14 +959,14 @@ const libTabs = tab => `<div class="kind-switch lib-switch" role="tablist" aria-
 function viewList(v, params = new URLSearchParams()) {
   if (params.get('g') === 'gecmis') return viewHistory(v);
   const sortBy = store.get('listSort', 'added');
-  const cmp = {title: (x, y) => x.title.localeCompare(y.title, 'tr'), score: (x, y) => (y.score || 0) - (x.score || 0), year: (x, y) => String(y.year || '').localeCompare(String(x.year || ''))}[sortBy];
+  const cmp = { title: (x, y) => x.title.localeCompare(y.title, 'tr'), score: (x, y) => (y.score || 0) - (x.score || 0), year: (x, y) => String(y.year || '').localeCompare(String(x.year || '')) }[sortBy];
   const mine = myList.filter(a => secOf(a) === section);
   if (cmp) mine.sort(cmp);
   const others = myList.length - mine.length;
   const otherName = SECTIONS[section === 'anime' ? 'media' : 'anime'].label;
   const who = profileKey ? `${esc(profile?.name || 'Profil')} profilinin izleyeceklerim listesi. Aynı anahtarla başka cihazda da açılır.` : `Bu liste şimdilik yalnızca bu tarayıcıda. Sana verilen anahtarı <a class="text-btn" href="#/profil">buraya</a> yazarsan her cihazda aynı liste durur.`;
   main.innerHTML = `<div class="page tab-content-enter"><header class="page-head"><div><p class="eyebrow">${profileKey ? esc(profile?.name || 'Profil') : esc(S().label)}</p><h1>İzleyeceklerim</h1></div>${libTabs('list')}${mine.length ? `<div class="head-tools"><label class="select">Sırala <select id="list-sort">${LIST_SORTS.map(([k, t]) => `<option value="${k}" ${k === sortBy ? 'selected' : ''}>${t}</option>`).join('')}</select></label><button class="btn btn-ghost btn-sm" id="shuffle" type="button">${SHUFFLE}Rastgele seç</button></div><p>${mine.length} başlık. ${who}${others ? ` ${otherName} listende ${others} başlık daha var.` : ''}</p>` : ''}</header>
-    ${mine.length ? listGroups(mine) : emptyState({icon: 'list', title: 'İzleyeceklerim boş', text: `${S().empty}${profileKey ? '' : ' Anahtarın varsa profiline gir; liste orada durur.'}${others ? ` ${otherName} listende ${others} başlık var.` : ''}`, actions: `<a class="btn btn-play" href="#/kesfet">${section === 'anime' ? 'Serilere göz at' : 'Dizilere göz at'}</a><a class="btn btn-ghost" href="#/filmler">Filmlere göz at</a>${profileKey ? '' : '<a class="btn btn-ghost" href="#/profil">Anahtarımı gir</a>'}`}) + '<div id="suggest"></div>'}
+    ${mine.length ? listGroups(mine) : emptyState({ icon: 'list', title: 'İzleyeceklerim boş', text: `${S().empty}${profileKey ? '' : ' Anahtarın varsa profiline gir; liste orada durur.'}${others ? ` ${otherName} listende ${others} başlık var.` : ''}`, actions: `<a class="btn btn-play" href="#/kesfet">${section === 'anime' ? 'Serilere göz at' : 'Dizilere göz at'}</a><a class="btn btn-ghost" href="#/filmler">Filmlere göz at</a>${profileKey ? '' : '<a class="btn btn-ghost" href="#/profil">Anahtarımı gir</a>'}` }) + '<div id="suggest"></div>'}
   </div>`;
   if ($('#list-sort')) $('#list-sort').onchange = e => { store.set('listSort', e.target.value); viewList(v, params); };
   bindShuffle();
@@ -946,13 +979,13 @@ async function suggestShelf(v, title = 'Şunlarla başlayabilirsin') {
   const box = $('#suggest');
   if (!box) return;
   try {
-    const d = await api(withSection('/api/home'), 20000, {quiet: true});
+    const d = await api(withSection('/api/home'), 20000, { quiet: true });
     if (v !== routeId || !document.contains(box)) return;
     const src = d.shelves?.find(x => x.layout === 'rank') || d.shelves?.[0];
     if (!src?.items?.length) return;
-    box.innerHTML = shelf({title, items: src.items.slice(0, 18), layout: section === 'media' ? 'land' : 'poster'});
+    box.innerHTML = shelf({ title, items: src.items.slice(0, 18), layout: section === 'media' ? 'land' : 'poster' });
     bindShelves(box); imgFallback(box); observeCards(box);
-  } catch {}
+  } catch { }
 }
 function viewHistory(v) {
   const items = Object.values(recent).filter(r => secOf(r.item) === section).sort((a, b) => b.at - a.at);
@@ -960,7 +993,7 @@ function viewHistory(v) {
   const buckets = [['Bugün', start], ['Dün', start - day], ['Bu hafta', start - 6 * day], ['Bu ay', start - 29 * day], ['Daha önce', -Infinity]];
   const groups = buckets.map(([t, from], i) => [t, items.filter(r => r.at >= from && (i === 0 || r.at < buckets[i - 1][1]))]).filter(([, l]) => l.length);
   main.innerHTML = `<div class="page tab-content-enter"><header class="page-head"><div><p class="eyebrow">${esc(S().label)}</p><h1>İzleme geçmişi</h1></div>${libTabs('history')}${items.length ? `<div class="head-tools"><button class="btn btn-ghost btn-sm" id="clear-history" type="button"><svg class="ln" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>Geçmişi temizle</button></div><p>${items.length} başlık. Bir kartın üzerindeki çarpıyla tek tek de kaldırabilirsin.</p>` : ''}</header>
-    ${items.length ? groups.map(([t, l]) => `<section class="list-group"><h2 class="list-group-head">${t}<small>${l.length}</small></h2><div class="grid grid-wide">${l.map(r => wideCard(r, {ago: true})).join('')}</div></section>`).join('') : emptyState({icon: 'history', title: 'Henüz bir şey izlemedin', text: 'İzlemeye başladığın bölümler ve filmler burada, kaldığın yerle birlikte görünür.', actions: '<a class="btn btn-play" href="#/watch">Keşfetmeye başla</a>'}) + '<div id="suggest"></div>'}
+    ${items.length ? groups.map(([t, l]) => `<section class="list-group"><h2 class="list-group-head">${t}<small>${l.length}</small></h2><div class="grid grid-wide">${l.map(r => wideCard(r, { ago: true })).join('')}</div></section>`).join('') : emptyState({ icon: 'history', title: 'Henüz bir şey izlemedin', text: 'İzlemeye başladığın bölümler ve filmler burada, kaldığın yerle birlikte görünür.', actions: '<a class="btn btn-play" href="#/watch">Keşfetmeye başla</a>' }) + '<div id="suggest"></div>'}
   </div>`;
   $('#clear-history')?.addEventListener('click', () => clearHistory());
   imgFallback(); observeCards();
@@ -969,13 +1002,13 @@ function viewHistory(v) {
 // Seçili bölümün geçmişini siler; geri alınabilir.
 function clearHistory(all = false) {
   const keep = k => !all && secOf(recent[k]?.item) !== section;
-  const backup = {recent: {...recent}, progress: {...progress}};
+  const backup = { recent: { ...recent }, progress: { ...progress } };
   const gone = new Set(Object.keys(recent).filter(k => !keep(k)));
   gone.forEach(k => delete recent[k]);
   Object.keys(progress).forEach(k => { if (all || gone.has(k.split(':').slice(0, 2).join(':'))) delete progress[k]; });
   store.set('recent', recent); store.set('progress', progress);
   scheduleSync();
-  toast('İzleme geçmişi temizlendi', 'info', {label: 'Geri al', fn: () => { recent = backup.recent; progress = backup.progress; store.set('recent', recent); store.set('progress', progress); scheduleSync(); route(); }});
+  toast('İzleme geçmişi temizlendi', 'info', { label: 'Geri al', fn: () => { recent = backup.recent; progress = backup.progress; store.set('recent', recent); store.set('progress', progress); scheduleSync(); route(); } });
   if (!location.hash || /^#\/(listem)?(\?|$)/.test(location.hash)) route();
 }
 
@@ -986,8 +1019,8 @@ async function viewLibrary(v) {
   await refreshLibrary(true);
   if (v !== routeId) return;
   const items = await api('/api/library').then(d => d.items).catch(() => []);
-  if (!items.length) { $('#lib').innerHTML = emptyState({icon: 'folder', title: 'Henüz video yok', text: 'Aşağıdaki adımlarla proje klasöründeki <code>media</code> klasörüne video ekleyebilirsin.', cls: 'state-left'}); return; }
-  const details = await Promise.all(items.map(it => api(`/api/title/${it.kind}/${it.id}`).then(d => ({...d, _count: it.count})).catch(() => ({kind: it.kind, id: it.id, title: `${it.kind}-${it.id}`, _count: it.count}))));
+  if (!items.length) { $('#lib').innerHTML = emptyState({ icon: 'folder', title: 'Henüz video yok', text: 'Aşağıdaki adımlarla proje klasöründeki <code>media</code> klasörüne video ekleyebilirsin.', cls: 'state-left' }); return; }
+  const details = await Promise.all(items.map(it => api(`/api/title/${it.kind}/${it.id}`).then(d => ({ ...d, _count: it.count })).catch(() => ({ kind: it.kind, id: it.id, title: `${it.kind}-${it.id}`, _count: it.count }))));
   if (v !== routeId) return;
   $('#lib').innerHTML = `<div class="grid">${details.map(card).join('')}</div>`;
   imgFallback();
@@ -1010,7 +1043,7 @@ async function refreshLibrary(rescan) {
     const d = await api(rescan ? '/api/rescan' : '/api/library');
     library = new Set(d.items.map(i => `${i.kind}:${i.id}`));
     libraryEpisodes = new Map(d.items.map(i => [`${i.kind}:${i.id}`, new Set(i.episodes)]));
-  } catch {}
+  } catch { }
 }
 
 // ---------------- İzleme sayfası ----------------
@@ -1022,13 +1055,13 @@ function watchSkeleton(seed) {
   return `<div class="watch watch-loading" role="status" aria-label="Yükleniyor">
     <div class="cinema ${store.get('theater', false) ? 'theater' : ''}"><div class="cinema-tools"><span class="skeleton" style="width:128px;height:32px"></span></div>
       <div class="stage"><div class="stage-inner stage-skel">${bg ? `<img class="stage-bg" src="${esc(bg)}" alt="" data-fb>` : ''}${loading(section === 'anime' ? 'Anime bilgileri yükleniyor' : 'Bilgiler yükleniyor')}</div></div>
-      <aside class="cinema-panel skel-panel" aria-hidden="true">${Array.from({length: 7}, () => '<span class="skeleton sk-ep"></span>').join('')}</aside>
+      <aside class="cinema-panel skel-panel" aria-hidden="true">${Array.from({ length: 7 }, () => '<span class="skeleton sk-ep"></span>').join('')}</aside>
     </div>
     <div class="page"><div class="watch-grid"><div class="info">${line('30%', 14, 0)}${seed?.title ? `<h1 class="title" style="margin-top:10px">${esc(seed.title)}</h1>` : line('62%', 60, 10)}${line('46%', 16, 22)}${line('92%', 14, 22)}${line('84%')}${line('70%')}<div class="actions" style="margin-top:26px">${line('150px', 44, 0)}${line('120px', 44, 0)}</div></div></div></div>
   </div>`;
 }
 function externalWatchLinks(a) {
- return externalWatchSites(a).map(s => `<div class="source-help external-watch-site"><div><b>Kaynak sitenin oynatıcısı</b><p>${esc(s.language)} Bu bağlantı yeni sekmede açılır; Lovell içinde oynatılmaz.</p><a class="btn btn-sm btn-ghost" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.site)} · Kaynak sitede aç ↗</a></div></div>`).join('');
+  return externalWatchSites(a).map(s => `<div class="source-help external-watch-site"><div><b>Kaynak sitenin oynatıcısı</b><p>${esc(s.language)} Bu bağlantı yeni sekmede açılır; Lovell içinde oynatılmaz.</p><a class="btn btn-sm btn-ghost" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.site)} · Kaynak sitede aç ↗</a></div></div>`).join('');
 }
 async function viewWatch(v, kind, id, params) {
   main.innerHTML = watchSkeleton(ITEMS.get(`${kind}:${id}`) || myList.find(x => keyOf(x) === `${kind}:${id}`) || recent[`${kind}:${id}`]?.item);
@@ -1041,11 +1074,11 @@ async function viewWatch(v, kind, id, params) {
   document.title = `${a.title} | LOVELL`;
   const movie = isMovie(a);
   const last = recent[keyOf(a)];
-  const seasons = a.seasons?.length ? a.seasons : [{n: 1, name: 'Bölümler', count: 0}];
+  const seasons = a.seasons?.length ? a.seasons : [{ n: 1, name: 'Bölümler', count: 0 }];
   let s = Number(params.get('s')) || (last?.s) || seasons[0].n;
   let e = Number(params.get('e')) || (last && last.s === s ? last.e : 1);
   if (movie) { s = 1; e = 1; }
-  const ctx = {a, s, e, episodes: [], v};
+  const ctx = { a, s, e, episodes: [], v };
 
   main.innerHTML = `<div class="watch">
     <div class="cinema ${store.get('theater', false) ? 'theater' : ''}" id="cinema">
@@ -1096,7 +1129,7 @@ async function viewWatch(v, kind, id, params) {
       </div>
       <section class="cm" id="comments" aria-labelledby="cm-title"></section>
       ${castShelf(a)}
-      ${shelf({title: section === 'anime' ? 'Bunu sevenler bunlara da baktı' : 'Benzer içerikler', items: a.recommendations || []})}
+      ${shelf({ title: section === 'anime' ? 'Bunu sevenler bunlara da baktı' : 'Benzer içerikler', items: a.recommendations || [] })}
     </div>
   </div>`;
   const ov = $('#overview');
@@ -1123,9 +1156,9 @@ const COMMENT_MAX = 500;
 function commentItem(c) {
   const body = esc(c.text).replace(/\n/g, '<br>');
   let when = '';
-  try { when = new Date(c.at).toISOString(); } catch {}
+  try { when = new Date(c.at).toISOString(); } catch { }
   return `<li class="cm-item" data-cid="${esc(c.id)}">
-    ${avatarMarkup({name: c.name, color: c.color})}
+    ${avatarMarkup({ name: c.name, color: c.color })}
     <div class="cm-body">
       <p class="cm-head"><b>${esc(c.name)}</b>${c.you ? '<span class="cm-you">sen</span>' : ''}<time datetime="${when}">${ago(c.at)}</time></p>
       ${c.spoiler ? `<button class="cm-spoiler" type="button">Spoiler içeriyor · görmek için dokun</button><p class="cm-text" hidden>${body}</p>` : `<p class="cm-text">${body}</p>`}
@@ -1167,7 +1200,7 @@ async function loadComments(a, v) {
     const btn = $('button[type="submit"]', form);
     btn.disabled = true;
     try {
-      const d = await apiSend('/api/comments', 'POST', {kind: a.kind, id: String(a.id), text, spoiler: form.spoiler.checked});
+      const d = await apiSend('/api/comments', 'POST', { kind: a.kind, id: String(a.id), text, spoiler: form.spoiler.checked });
       form.reset();
       updateLeft();
       paint(d);
@@ -1195,10 +1228,10 @@ async function loadMangaBridge(a) {
   let hit = null;
   for (const q of queries) {
     try {
-      const d = await api(`/api/readfy/search?q=${encodeURIComponent(q)}`, 12000, {quiet: true});
+      const d = await api(`/api/readfy/search?q=${encodeURIComponent(q)}`, 12000, { quiet: true });
       hit = pickHit(q, d.items, m => m.title, m => m.alts);
       if (hit) break;
-    } catch {}
+    } catch { }
   }
   if (!hit || !$('#title-bridge')) return;
   slot.innerHTML = `<a class="bridge" href="#/readfy/${esc(hit.id)}">${hit.cover ? `<img src="${esc(hit.cover)}" alt="">` : ''}<span><small>Mangası</small><b>${esc(hit.title)}</b></span></a>`;
@@ -1211,19 +1244,19 @@ async function loadShowBridge(m) {
   let hit = null;
   for (const q of queries) {
     try {
-      const d = await api(`/api/search?q=${encodeURIComponent(q)}&section=anime`, 12000, {quiet: true});
+      const d = await api(`/api/search?q=${encodeURIComponent(q)}&section=anime`, 12000, { quiet: true });
       hit = pickHit(q, d.items, x => x.title, x => [x.original]);
       if (hit) break;
-    } catch {}
+    } catch { }
   }
   if (!hit || !$('#show-bridge')) return;
   slot.innerHTML = `<a class="bridge" href="#/izle/${esc(hit.kind)}/${esc(hit.id)}">${hit.poster ? `<img src="${esc(hit.poster)}" alt="">` : ''}<span><small>Dizisi</small><b>${esc(hit.title)}</b></span></a>`;
 }
 
 function dayLabel(date) {
-  const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
-  const tomorrow = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date(Date.now() + 86400000));
-  const pretty = new Date(`${date}T12:00:00+03:00`).toLocaleDateString('tr-TR', {timeZone: 'Europe/Istanbul', weekday: 'long', day: 'numeric', month: 'long'});
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 86400000));
+  const pretty = new Date(`${date}T12:00:00+03:00`).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long', day: 'numeric', month: 'long' });
   if (date === today) return `Bugün · ${pretty}`;
   if (date === tomorrow) return `Yarın · ${pretty}`;
   return pretty;
@@ -1249,7 +1282,7 @@ function go(ctx, s, e) { location.hash = watchHref(ctx.a, s, e); }
 async function shareTitle(a, ctx) {
   const url = location.origin + location.pathname + (ctx ? watchHref(a, ctx.s, ctx.e) : watchHref(a));
   const title = ctx ? `${a.title} · ${ctx.s}. sezon ${ctx.e}. bölüm` : a.title;
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({title, url}); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); toast('Bağlantı panoya kopyalandı', 'success'); } catch { toast(url); }
 }
 // Bölümü (ya da filmi) elle "izlendi" olarak işaretle / işareti kaldır.
@@ -1272,7 +1305,7 @@ function toggleSeen(ctx) {
 
 async function loadEpisodes(ctx) {
   let d;
-  try { d = await api(`/api/episodes/${ctx.a.kind}/${ctx.a.id}?season=${ctx.s}`); } catch { d = {episodes: []}; }
+  try { d = await api(`/api/episodes/${ctx.a.kind}/${ctx.a.id}?season=${ctx.s}`); } catch { d = { episodes: [] }; }
   if (ctx.v !== routeId) return;
   ctx.episodes = d.episodes || [];
   renderEpisodes(ctx, Math.floor(Math.max(0, ctx.episodes.findIndex(x => x.n === ctx.e)) / 50));
@@ -1285,7 +1318,7 @@ function renderEpisodes(ctx, page = 0) {
   const eps = ctx.episodes;
   if (!eps.length) { list.innerHTML = '<li class="muted">Bölüm listesine şu an ulaşılamıyor.</li>'; return; }
   const pages = Math.ceil(eps.length / 50);
-  $('#range-slot').innerHTML = pages > 1 ? `<label class="select">Aralık <select id="range">${Array.from({length: pages}, (_, i) => `<option value="${i}" ${i === page ? 'selected' : ''}>${eps[i * 50].n}–${eps[Math.min(eps.length, (i + 1) * 50) - 1].n}</option>`).join('')}</select></label>` : '';
+  $('#range-slot').innerHTML = pages > 1 ? `<label class="select">Aralık <select id="range">${Array.from({ length: pages }, (_, i) => `<option value="${i}" ${i === page ? 'selected' : ''}>${eps[i * 50].n}–${eps[Math.min(eps.length, (i + 1) * 50) - 1].n}</option>`).join('')}</select></label>` : '';
   if ($('#range')) $('#range').onchange = ev => renderEpisodes(ctx, Number(ev.target.value));
   const localEps = libraryEpisodes.get(keyOf(ctx.a));
   list.classList.toggle('no-stills', !eps.some(x => x.still));
@@ -1307,7 +1340,7 @@ function renderEpisodes(ctx, page = 0) {
   if (strip) {
     strip.hidden = eps.length < 2;
     strip.innerHTML = `<span>Bölümler <b>${eps.length}</b></span><div class="ep-strip-list">${eps.map(ep => `<a href="${watchHref(ctx.a, ctx.s, ep.n)}" class="${ep.n === ctx.e ? 'on' : ''}">${ep.n}</a>`).join('')}</div>`;
-    strip.querySelector('.on')?.scrollIntoView({inline: 'center', block: 'nearest', behavior: 'auto'});
+    strip.querySelector('.on')?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
   }
 }
 function updateNow(ctx) {
@@ -1319,10 +1352,10 @@ function updateNow(ctx) {
 }
 function nextOf(ctx) {
   const i = ctx.episodes.findIndex(x => x.n === ctx.e);
-  if (i >= 0 && i < ctx.episodes.length - 1) return {s: ctx.s, e: ctx.episodes[i + 1].n};
+  if (i >= 0 && i < ctx.episodes.length - 1) return { s: ctx.s, e: ctx.episodes[i + 1].n };
   const seasons = ctx.a.seasons || [];
   const si = seasons.findIndex(x => x.n === ctx.s);
-  if (i === ctx.episodes.length - 1 && si >= 0 && si < seasons.length - 1) return {s: seasons[si + 1].n, e: 1};
+  if (i === ctx.episodes.length - 1 && si >= 0 && si < seasons.length - 1) return { s: seasons[si + 1].n, e: 1 };
   return null;
 }
 
@@ -1333,15 +1366,15 @@ function nextOf(ctx) {
 // (ör. 47 bölümlük tek sezon ya da One Piece'in 23 sezonu) mutlak bölüm numarasını bölüm sayılarıyla dağıt.
 function animeIds(a, s, e) {
   const chain = a.animeSeasons;
-  if (!Array.isArray(chain) || !chain.length) return a.anilistId ? {al: a.anilistId, mal: a.malId || null, ep: e} : null;
-  if (isMovie(a)) return {...chain[0], ep: 1};
+  if (!Array.isArray(chain) || !chain.length) return a.anilistId ? { al: a.anilistId, mal: a.malId || null, ep: e } : null;
+  if (isMovie(a)) return { ...chain[0], ep: 1 };
   const seasons = (a.seasons || []).filter(x => x.n > 0);
-  if (seasons.length > 1 && chain.length >= seasons.length) return chain[s - 1] ? {...chain[s - 1], ep: e} : null;
+  if (seasons.length > 1 && chain.length >= seasons.length) return chain[s - 1] ? { ...chain[s - 1], ep: e } : null;
   let abs = e;
   for (const x of seasons) if (x.n < s) abs += x.count || 0;
   for (let i = 0; i < chain.length; i++) {
     const c = chain[i];
-    if (!c.eps || abs <= c.eps || i === chain.length - 1) return {...c, ep: abs};
+    if (!c.eps || abs <= c.eps || i === chain.length - 1) return { ...c, ep: abs };
     abs -= c.eps;
   }
   return null;
@@ -1358,7 +1391,7 @@ function sourceLanguageCounts(ctx) {
   const tr = t => /^(tr|tur)(?:[-_]|$)/i.test(t?.lang || t?.language || '');
   const dub = s => s.dub === true && tr(s);
   const sub = s => (s.subtitles || []).some(tr) || (s.tr === true && s.lang === 'sub');
-  return {direct:direct.length, embeds:embeds.length, dub:direct.filter(dub).length + embeds.filter(dub).length, sub:direct.filter(sub).length + embeds.filter(sub).length};
+  return { direct: direct.length, embeds: embeds.length, dub: direct.filter(dub).length + embeds.filter(dub).length, sub: direct.filter(sub).length + embeds.filter(sub).length };
 }
 function paintSourceAvailability(ctx) {
   const el = $('#language-status'); if (!el || ctx.v !== routeId) return;
@@ -1382,7 +1415,7 @@ const trEmbed = e => !!e && (isTrLang(e.lang) || e.tr === true);
 async function loadSources(ctx) {
   $('#stage').querySelector('.stage-inner').innerHTML = `<div class="loading" role="status"><span class="spin"></span>Kaynaklar hazırlanıyor…</div>`;
   let d;
-  try { d = await api(playPath(ctx, 'fast'), 20000); } catch { d = {sources: [], embeds: [], folder: `${ctx.a.kind}-${ctx.a.id}`}; }
+  try { d = await api(playPath(ctx, 'fast'), 20000); } catch { d = { sources: [], embeds: [], folder: `${ctx.a.kind}-${ctx.a.id}` }; }
   if (ctx.v !== routeId) return;
   // Oynatıcı yalnızca kullanıcının kendi veya yayın izni olan video adreslerini açar.
   ctx.sources = (d.sources || []).filter(trSource);
@@ -1415,7 +1448,7 @@ async function loadSources(ctx) {
 }
 async function fetchRemote(ctx, budget = 0) {
   let d;
-  try { d = await api(playPath(ctx, 'remote') + (budget ? `&budget=${budget}` : ''), budget ? budget + 6000 : 40000, {quiet: true}); } catch { d = {sources: []}; }
+  try { d = await api(playPath(ctx, 'remote') + (budget ? `&budget=${budget}` : ''), budget ? budget + 6000 : 40000, { quiet: true }); } catch { d = { sources: [] }; }
   if (ctx.v !== routeId) return;
   // İmzalı adresler her istekte değişebilir; aynı kaynak + ad ikinci kez eklenmez.
   const sig = x => `${x.origin || ''}|${x.name}`;
@@ -1436,16 +1469,16 @@ async function fetchRemote(ctx, budget = 0) {
   const announce = () => {
     if (!fresh.length) return;
     const at = dubAt >= 0 ? firstFresh + dubAt : firstFresh;
-    toast(dubAt >= 0 ? 'Türkçe dublaj bulundu' : `${fresh.length} doğrudan kaynak bulundu`, 'success', {label: 'Şimdi izle', fn: () => { if (ctx.v === routeId) mountPlayer(ctx, at); }});
+    toast(dubAt >= 0 ? 'Türkçe dublaj bulundu' : `${fresh.length} doğrudan kaynak bulundu`, 'success', { label: 'Şimdi izle', fn: () => { if (ctx.v === routeId) mountPlayer(ctx, at); } });
   };
   // Kısa sorgu yalnızca eldekini ekler; arama durumunu tam sorgu kapatır.
   const offerDizi = () => {
-    const freshPin = freshEmbeds.find(e => e.pin && !ctx.failedSources?.has(sourceIdentity('embed', e))); 
+    const freshPin = freshEmbeds.find(e => e.pin && !ctx.failedSources?.has(sourceIdentity('embed', e)));
     if (!freshPin || ctx.v !== routeId) return;
     const at = ctx.embeds.findIndex(e => e.url === freshPin.url);
     if (at < 0 || (ctx.mode === 'embed' && ctx.index === at)) return;
     if (!ctx.played && (ctx.autoSkips > 0 || ctx.mode !== 'embed')) { mountEmbed(ctx, at); return; }
-    toast(`${freshPin.name} oynatıcısı bulundu`, 'success', {label: 'Şimdi izle', fn: () => { if (ctx.v === routeId) mountEmbed(ctx, at); }});
+    toast(`${freshPin.name} oynatıcısı bulundu`, 'success', { label: 'Şimdi izle', fn: () => { if (ctx.v === routeId) mountEmbed(ctx, at); } });
   };
   if (budget) {
     if ((fresh.length || freshEmbeds.length) && ctx.mode) refreshSrcBar(ctx);
@@ -1474,7 +1507,7 @@ const srcMemory = {
   set(a, kind, name) {
     const all = store.get('srcMem', {});
     if (all[keyOf(a)]?.name === name) return;
-    all[keyOf(a)] = {kind, name, at: Date.now()};
+    all[keyOf(a)] = { kind, name, at: Date.now() };
     const keys = Object.keys(all);
     if (keys.length > 300) keys.sort((x, y) => all[x].at - all[y].at).slice(0, 50).forEach(k => delete all[k]);
     store.set('srcMem', all);
@@ -1492,16 +1525,16 @@ const embedHealth = {
   },
   mark(id, ok) {
     if (!id) return;
-    const all = this.all(), h = all[id] || {ok: 0, fail: 0, at: 0};
+    const all = this.all(), h = all[id] || { ok: 0, fail: 0, at: 0 };
     const decay = h.at ? Math.pow(0.5, (Date.now() - h.at) / (14 * 864e5)) : 1;
-    all[id] = {ok: Math.min(h.ok * decay + (ok ? 1 : 0), 20), fail: Math.min(h.fail * decay + (ok ? 0 : 1), 20), at: Date.now()};
+    all[id] = { ok: Math.min(h.ok * decay + (ok ? 1 : 0), 20), fail: Math.min(h.fail * decay + (ok ? 0 : 1), 20), at: Date.now() };
     store.set('embedHealth', all);
   },
 };
 // Gruplar (Türkçe fansub → anime → genel) korunur; grup içinde sağlık puanı yüksek olan öne alınır.
 function rankEmbeds(list) {
   const group = e => e.tr ? 0 : e.anime ? 1 : 2;
-  return list.map((e, i) => ({e, i, s: embedHealth.score(e.id) - (e.backup ? 0.5 : 0)}))
+  return list.map((e, i) => ({ e, i, s: embedHealth.score(e.id) - (e.backup ? 0.5 : 0) }))
     .sort((a, b) => group(a.e) - group(b.e) || (Math.abs(b.s - a.s) > 0.01 ? b.s - a.s : a.i - b.i)).map(x => x.e);
 }
 function preferredEmbed(ctx) {
@@ -1523,15 +1556,15 @@ function srcBarHtml(ctx, mode, index) {
   const own = direct.length && direct.every(x => x.origin === 'local' || x.origin === 'manifest');
 
   // Türkçe dublaj doğrudan kaynaklar en öne; diğerleri arkada
-  const dubDirect  = direct.filter(x => x.dub || x.lang === 'tr');
+  const dubDirect = direct.filter(x => x.dub || x.lang === 'tr');
   const restDirect = direct.filter(x => !x.dub && x.lang !== 'tr');
 
   // Embed'leri kategorize et: tr fansub, pin (Türkçe dublaj embed), anime, genel, backup
-  const trList   = embeds.map((e,i)=>[e,i]).filter(([e])=>e.tr);
-  const pinList  = embeds.map((e,i)=>[e,i]).filter(([e])=>e.pin && !e.tr);
-  const aniList  = embeds.map((e,i)=>[e,i]).filter(([e])=>e.anime && !e.pin && !e.tr);
-  const genList  = embeds.map((e,i)=>[e,i]).filter(([e])=>!e.anime && !e.tr && !e.pin && !e.backup);
-  const bakList  = embeds.map((e,i)=>[e,i]).filter(([e])=>e.backup);
+  const trList = embeds.map((e, i) => [e, i]).filter(([e]) => e.tr);
+  const pinList = embeds.map((e, i) => [e, i]).filter(([e]) => e.pin && !e.tr);
+  const aniList = embeds.map((e, i) => [e, i]).filter(([e]) => e.anime && !e.pin && !e.tr);
+  const genList = embeds.map((e, i) => [e, i]).filter(([e]) => !e.anime && !e.tr && !e.pin && !e.backup);
+  const bakList = embeds.map((e, i) => [e, i]).filter(([e]) => e.backup);
 
   // Doğrudan kaynaklar için kısa isim: "SinemaCX" değil de uzun sağlayıcı + etiket
   const srcName = x => {
@@ -1542,15 +1575,15 @@ function srcBarHtml(ctx, mode, index) {
 
   const allDirect = [...dubDirect, ...restDirect];
 
-  return `${allDirect.length ? `<span class="source-label">${own ? 'Dosya' : 'Doğrudan'}</span><div class="source-list">${allDirect.map((x,i) => {
+  return `${allDirect.length ? `<span class="source-label">${own ? 'Dosya' : 'Doğrudan'}</span><div class="source-list">${allDirect.map((x, i) => {
     const realIdx = direct.indexOf(x);
-    return chip(`${mode==='player'&&realIdx===index?'on':''} ${x.lang==='tr'?'is-tr':''} ${x.dub?'is-dub':''}`, `data-source="${realIdx}"`, srcName(x));
+    return chip(`${mode === 'player' && realIdx === index ? 'on' : ''} ${x.lang === 'tr' ? 'is-tr' : ''} ${x.dub ? 'is-dub' : ''}`, `data-source="${realIdx}"`, srcName(x));
   }).join('')}</div>` : ''}
-    ${pinList.length ? `<span class="source-label">Türkçe</span><div class="source-list">${pinList.map(([e,i])=>chip(`${mode==='embed'&&i===index?'on':''} is-dub`,`data-embed="${i}"`,e.name)).join('')}</div>` : ''}
-    ${trList.length ? `<span class="source-label">Türkçe fansub</span><div class="source-list">${trList.map(([e,i])=>chip(`${mode==='embed'&&i===index?'on':''} is-tr`,`data-embed="${i}"`,e.name)).join('')}</div>` : ''}
-    ${aniList.length ? `<span class="source-label">Anime</span><div class="source-list">${aniList.map(([e,i])=>chip(`${mode==='embed'&&i===index?'on':''}`,`data-embed="${i}"`,e.name)).join('')}</div>` : ''}
-    ${genList.length ? `<span class="source-label">Embed</span><div class="source-list">${genList.map(([e,i],k)=>(k<EMBED_SHOWN||ctx.moreEmbeds||(mode==='embed'&&i===index))?chip(`${mode==='embed'&&i===index?'on':''}`,`data-embed="${i}"`,e.name):'').join('')}${genList.length>EMBED_SHOWN?`<button class="source-chip source-chip-dim" type="button" data-more-embeds>${ctx.moreEmbeds?'Daha az':`+${genList.length-EMBED_SHOWN}`}</button>`:''}</div>` : ''}
-    ${bakList.length&&ctx.moreEmbeds ? `<span class="source-label">Yedek</span><div class="source-list">${bakList.map(([e,i])=>chip(`${mode==='embed'&&i===index?'on':''} is-backup`,`data-embed="${i}"`,e.name)).join('')}</div>` : ''}
+    ${pinList.length ? `<span class="source-label">Türkçe</span><div class="source-list">${pinList.map(([e, i]) => chip(`${mode === 'embed' && i === index ? 'on' : ''} is-dub`, `data-embed="${i}"`, e.name)).join('')}</div>` : ''}
+    ${trList.length ? `<span class="source-label">Türkçe fansub</span><div class="source-list">${trList.map(([e, i]) => chip(`${mode === 'embed' && i === index ? 'on' : ''} is-tr`, `data-embed="${i}"`, e.name)).join('')}</div>` : ''}
+    ${aniList.length ? `<span class="source-label">Anime</span><div class="source-list">${aniList.map(([e, i]) => chip(`${mode === 'embed' && i === index ? 'on' : ''}`, `data-embed="${i}"`, e.name)).join('')}</div>` : ''}
+    ${genList.length ? `<span class="source-label">Embed</span><div class="source-list">${genList.map(([e, i], k) => (k < EMBED_SHOWN || ctx.moreEmbeds || (mode === 'embed' && i === index)) ? chip(`${mode === 'embed' && i === index ? 'on' : ''}`, `data-embed="${i}"`, e.name) : '').join('')}${genList.length > EMBED_SHOWN ? `<button class="source-chip source-chip-dim" type="button" data-more-embeds>${ctx.moreEmbeds ? 'Daha az' : `+${genList.length - EMBED_SHOWN}`}</button>` : ''}</div>` : ''}
+    ${bakList.length && ctx.moreEmbeds ? `<span class="source-label">Yedek</span><div class="source-list">${bakList.map(([e, i]) => chip(`${mode === 'embed' && i === index ? 'on' : ''} is-backup`, `data-embed="${i}"`, e.name)).join('')}</div>` : ''}
     ${status}`;
 }
 function bindSrcBar(ctx) {
@@ -1561,7 +1594,7 @@ function bindSrcBar(ctx) {
   bar.querySelectorAll('[data-embed]').forEach(b => b.onclick = () => {
     const i = Number(b.dataset.embed), e = ctx.embeds[i];
     ctx.autoSkips = 0; ctx.failShown = false;
-    if (e) store.set('embedPref', {id: e.id, lang: e.anime ? e.lang : store.get('embedPref', null)?.lang});
+    if (e) store.set('embedPref', { id: e.id, lang: e.anime ? e.lang : store.get('embedPref', null)?.lang });
     mountEmbed(ctx, i);
   });
 }
@@ -1575,8 +1608,8 @@ function refreshSrcBar(ctx) {
 function sourceIdentity(mode, source) { return mode + ':' + (source?.url || source?.name || ''); }
 function nextCandidate(ctx) {
   const failed = ctx.failedSources || new Set();
-  const direct = (ctx.sources || []).map((source, index) => ({mode: 'player', source, index}));
-  const embeds = (ctx.embeds || []).map((source, index) => ({mode: 'embed', source, index}));
+  const direct = (ctx.sources || []).map((source, index) => ({ mode: 'player', source, index }));
+  const embeds = (ctx.embeds || []).map((source, index) => ({ mode: 'embed', source, index }));
   const ordered = ctx.mode === 'player' ? [...direct.slice(ctx.index + 1), ...embeds, ...direct.slice(0, ctx.index)] : [...embeds.slice(ctx.index + 1), ...direct, ...embeds.slice(0, ctx.index)];
   return ordered.find(x => !failed.has(sourceIdentity(x.mode, x.source)));
 }
@@ -1613,30 +1646,30 @@ function emptyStage(ctx) {
 // VidSrc.sh (player_status), MoviesAPI, Zokoanime, watching-log (AniFlow, MegaPlay), Viduki, VidCore, Videasy (çift JSON).
 function parsePlayerMessage(raw) {
   let d = raw;
-  for (let i = 0; i < 2 && typeof d === 'string'; i++) { try { d = JSON.parse(d); } catch { return /^(ended|complete)$/i.test(d) ? {ended: true} : null; } }
+  for (let i = 0; i < 2 && typeof d === 'string'; i++) { try { d = JSON.parse(d); } catch { return /^(ended|complete)$/i.test(d) ? { ended: true } : null; } }
   if (!d || typeof d !== 'object') return null;
   const num = v => (typeof v === 'number' && isFinite(v) ? v : Number.isFinite(Number(v)) && v !== '' && v != null ? Number(v) : undefined);
   if (typeof d.type === 'string' && d.type.startsWith('vidrift:')) {
-    if (d.type === 'vidrift:progress') return {time: num(d.currentTime), duration: num(d.duration)};
-    if (d.type === 'vidrift:ended') return {ended: true};
-    if (d.type === 'vidrift:episode') return {episode: {s: num(d.season), e: num(d.episode)}};
-    if (d.type === 'vidrift:exit') return {exit: true};
-    if (d.type === 'vidrift:error') return {failed: true};
+    if (d.type === 'vidrift:progress') return { time: num(d.currentTime), duration: num(d.duration) };
+    if (d.type === 'vidrift:ended') return { ended: true };
+    if (d.type === 'vidrift:episode') return { episode: { s: num(d.season), e: num(d.episode) } };
+    if (d.type === 'vidrift:exit') return { exit: true };
+    if (d.type === 'vidrift:error') return { failed: true };
     return null;
   }
   if (d.type === 'PLAYER_EVENT' && d.data && typeof d.data === 'object') {
     const x = d.data;
-    if (x.player_status) return {time: num(x.player_progress), duration: num(x.player_duration), ended: x.player_status === 'completed', failed: /^(error|failed)$/.test(x.player_status)};
+    if (x.player_status) return { time: num(x.player_progress), duration: num(x.player_duration), ended: x.player_status === 'completed', failed: /^(error|failed)$/.test(x.player_status) };
     const ev = x.event || x.type;
-    return {time: num(x.currentTime), duration: num(x.duration), ended: ev === 'ended' || ev === 'complete', failed: ev === 'error'};
+    return { time: num(x.currentTime), duration: num(x.duration), ended: ev === 'ended' || ev === 'complete', failed: ev === 'error' };
   }
-  if (d.source === 'moviesapi-player') { const x = d.data || d; const ev = d.event || d.type; return {time: num(x.currentTime), duration: num(x.duration), ended: ev === 'ended'}; }
-  if (d.channel === 'zokoanime') { const x = d.data || d; return {time: num(x.position ?? x.currentTime), duration: num(x.duration), ended: d.type === 'ended' || d.type === 'complete', failed: d.type === 'error'}; }
-  if (d.type === 'watching-log') return {time: num(d.currentTime), duration: num(d.duration)};
-  if (d.type === 'viduki:all-servers-failed') return {failed: true};
-  if (d.type === 'vidcore:ended') return {ended: true};
-  if (d.event === 'timeupdate' && 'currentTime' in d) return {time: num(d.currentTime), duration: num(d.duration)};
-  if (d.event === 'ended') return {ended: true};
+  if (d.source === 'moviesapi-player') { const x = d.data || d; const ev = d.event || d.type; return { time: num(x.currentTime), duration: num(x.duration), ended: ev === 'ended' }; }
+  if (d.channel === 'zokoanime') { const x = d.data || d; return { time: num(x.position ?? x.currentTime), duration: num(x.duration), ended: d.type === 'ended' || d.type === 'complete', failed: d.type === 'error' }; }
+  if (d.type === 'watching-log') return { time: num(d.currentTime), duration: num(d.duration) };
+  if (d.type === 'viduki:all-servers-failed') return { failed: true };
+  if (d.type === 'vidcore:ended') return { ended: true };
+  if (d.event === 'timeupdate' && 'currentTime' in d) return { time: num(d.currentTime), duration: num(d.duration) };
+  if (d.event === 'ended') return { ended: true };
   return null;
 }
 // Kaldığı yerden başlat: oynatıcı destekliyorsa kayıtlı saniyeyi adrese ekler.
@@ -1756,7 +1789,7 @@ let artReady, hlsReady, dashReady;
 const getArt = () => artReady ||= loadScript('/public/vendor/artplayer-5.2.3.js').then(() => window.Artplayer).catch(() => { artReady = null; return null; });
 const getHls = () => hlsReady ||= loadScript('/public/vendor/hls-1.5.20.min.js').then(() => window.Hls).catch(() => { hlsReady = null; return null; });
 const getDash = () => dashReady ||= loadScript('/public/vendor/dash-5.2.1.min.js').then(() => window.dashjs).catch(() => { dashReady = null; return null; });
-const ART_TR = {'Video Info': 'Video bilgisi', Close: 'Kapat', 'Video Load Failed': 'Video yüklenemedi', Volume: 'Ses', Play: 'Oynat', Pause: 'Duraklat', Rate: 'Hız', Mute: 'Sesi kapat', 'Video Flip': 'Çevir', Horizontal: 'Yatay', Vertical: 'Dikey', Reconnect: 'Yeniden bağlan', 'Show Setting': 'Ayarlar', 'Hide Setting': 'Ayarları gizle', Screenshot: 'Ekran görüntüsü', 'Play Speed': 'Oynatma hızı', 'Aspect Ratio': 'En boy oranı', Default: 'Varsayılan', Normal: 'Normal', Open: 'Aç', 'Switch Video': 'Video değiştir', 'Switch Subtitle': 'Altyazı', Fullscreen: 'Tam ekran', 'Exit Fullscreen': 'Tam ekrandan çık', 'Web Fullscreen': 'Pencere tam ekran', 'Exit Web Fullscreen': 'Pencere tam ekrandan çık', 'Mini Player': 'Mini oynatıcı', 'PIP Mode': 'Resim içinde resim', 'Exit PIP Mode': 'Resim içinde resimden çık', 'PIP Not Supported': 'Desteklenmiyor', 'Fullscreen Not Supported': 'Tam ekran desteklenmiyor', 'Subtitle Offset': 'Altyazı kaydırma', 'Last Seen': 'Son izlenen', 'Jump Play': 'Oraya git', AirPlay: 'AirPlay', 'AirPlay Not Available': 'AirPlay yok', 'Subtitle': 'Altyazı', 'Off': 'Kapalı'};
+const ART_TR = { 'Video Info': 'Video bilgisi', Close: 'Kapat', 'Video Load Failed': 'Video yüklenemedi', Volume: 'Ses', Play: 'Oynat', Pause: 'Duraklat', Rate: 'Hız', Mute: 'Sesi kapat', 'Video Flip': 'Çevir', Horizontal: 'Yatay', Vertical: 'Dikey', Reconnect: 'Yeniden bağlan', 'Show Setting': 'Ayarlar', 'Hide Setting': 'Ayarları gizle', Screenshot: 'Ekran görüntüsü', 'Play Speed': 'Oynatma hızı', 'Aspect Ratio': 'En boy oranı', Default: 'Varsayılan', Normal: 'Normal', Open: 'Aç', 'Switch Video': 'Video değiştir', 'Switch Subtitle': 'Altyazı', Fullscreen: 'Tam ekran', 'Exit Fullscreen': 'Tam ekrandan çık', 'Web Fullscreen': 'Pencere tam ekran', 'Exit Web Fullscreen': 'Pencere tam ekrandan çık', 'Mini Player': 'Mini oynatıcı', 'PIP Mode': 'Resim içinde resim', 'Exit PIP Mode': 'Resim içinde resimden çık', 'PIP Not Supported': 'Desteklenmiyor', 'Fullscreen Not Supported': 'Tam ekran desteklenmiyor', 'Subtitle Offset': 'Altyazı kaydırma', 'Last Seen': 'Son izlenen', 'Jump Play': 'Oraya git', AirPlay: 'AirPlay', 'AirPlay Not Available': 'AirPlay yok', 'Subtitle': 'Altyazı', 'Off': 'Kapalı' };
 
 async function mountPlayer(ctx, index) {
   destroyPlayer();
@@ -1768,7 +1801,7 @@ async function mountPlayer(ctx, index) {
     <div class="next-up" id="next-up" hidden></div></div>
     <div class="src-bar" id="src-bar">${srcBarHtml(ctx, 'player', index)}</div>`;
   bindSrcBar(ctx);
-  const p = {video: null, hls: null, art: null, cleanup: []};
+  const p = { video: null, hls: null, art: null, cleanup: [] };
   player = p;
   const isHls = src.type === 'hls';
   const isDash = src.type === 'dash';
@@ -1784,26 +1817,28 @@ async function mountPlayer(ctx, index) {
       if (video.canPlayType('application/vnd.apple.mpegurl')) { video.src = url; return; }
       stageError(ctx, 'HLS oynatıcısı yüklenemedi. İnternet bağlantını kontrol et.'); return;
     }
-    p.hls = new Hls({maxBufferLength: 30, capLevelToPlayerSize: true});
+    p.hls = new Hls({ maxBufferLength: 30, capLevelToPlayerSize: true });
     p.hls.loadSource(url);
     p.hls.attachMedia(video);
     let recovered = 0;
     p.hls.on(Hls.Events.MANIFEST_PARSED, () => {
       const levels = p.hls?.levels || [];
-      const ok = levels.map((l, i) => ({l, i})).filter(({l}) => !/hvc1|hev1|dvh1|av01/i.test(`${l.videoCodec || ''} ${l.attrs?.CODECS || ''}`) && (!l.height || l.height <= 1080));
+      const ok = levels.map((l, i) => ({ l, i })).filter(({ l }) => !/hvc1|hev1|dvh1|av01/i.test(`${l.videoCodec || ''} ${l.attrs?.CODECS || ''}`) && (!l.height || l.height <= 1080));
       if (ok.length && p.hls) p.hls.currentLevel = ok[ok.length - 1].i;
       if (levels.length > 1 && p.art) {
         const label = (l, i) => l.height ? `${l.height}p` : `Seviye ${i + 1}`;
-        const setting = {name: 'quality', html: 'Kalite', tooltip: 'Otomatik', selector: [{html: 'Otomatik', auto: true}, ...levels.map((l, i) => ({html: label(l, i), i, default: p.hls.currentLevel === i}))],
-          onSelect(item) { if (p.hls) p.hls.currentLevel = item.auto ? -1 : item.i; return item.html; }};
-        try { p.art.setting.add(setting); } catch {}
+        const setting = {
+          name: 'quality', html: 'Kalite', tooltip: 'Otomatik', selector: [{ html: 'Otomatik', auto: true }, ...levels.map((l, i) => ({ html: label(l, i), i, default: p.hls.currentLevel === i }))],
+          onSelect(item) { if (p.hls) p.hls.currentLevel = item.auto ? -1 : item.i; return item.html; }
+        };
+        try { p.art.setting.add(setting); } catch { }
       }
     });
     p.hls.on(Hls.Events.ERROR, (_, d) => {
       if (player !== p || !d.fatal || !p.hls) return;
       if (recovered < 1 && d.type === Hls.ErrorTypes.MEDIA_ERROR) { recovered++; p.hls.recoverMediaError(); return; }
       if (recovered < 1 && d.type === Hls.ErrorTypes.NETWORK_ERROR) { recovered++; p.hls.startLoad(); return; }
-      try { p.hls.destroy(); } catch {}
+      try { p.hls.destroy(); } catch { }
       p.hls = null;
       stageError(ctx, 'Akış oynatılamadı.');
     });
@@ -1817,10 +1852,12 @@ async function mountPlayer(ctx, index) {
       const want = wantsDub(ctx) ? trI : tracks.findIndex(t => !isTr(t));
       if (want >= 0 && p.hls.audioTrack !== want) p.hls.audioTrack = want;
       const label = (t, i) => t.name || t.lang || `Ses ${i + 1}`;
-      const setting = {name: 'audio', html: 'Ses', tooltip: label(tracks[p.hls.audioTrack] || tracks[0], p.hls.audioTrack),
-        selector: tracks.map((t, i) => ({html: label(t, i), i, default: i === p.hls.audioTrack})),
-        onSelect(item) { if (player !== p || !p.hls) return item.html; p.hls.audioTrack = item.i; store.set('preferDub', isTr(tracks[item.i])); paintWatchOpts(ctx); return item.html; }};
-      setTimeout(() => { try { if (!p.art) return; if (p.audioSetting) p.art.setting.update(setting); else p.art.setting.add(setting); p.audioSetting = true; } catch {} }, 0);
+      const setting = {
+        name: 'audio', html: 'Ses', tooltip: label(tracks[p.hls.audioTrack] || tracks[0], p.hls.audioTrack),
+        selector: tracks.map((t, i) => ({ html: label(t, i), i, default: i === p.hls.audioTrack })),
+        onSelect(item) { if (player !== p || !p.hls) return item.html; p.hls.audioTrack = item.i; store.set('preferDub', isTr(tracks[item.i])); paintWatchOpts(ctx); return item.html; }
+      };
+      setTimeout(() => { try { if (!p.art) return; if (p.audioSetting) p.art.setting.update(setting); else p.art.setting.add(setting); p.audioSetting = true; } catch { } }, 0);
     });
   };
   const attachDash = (video, url) => {
@@ -1835,21 +1872,21 @@ async function mountPlayer(ctx, index) {
     Art.NOTICE_TIME = 0;
     p.art = new Art({
       container: '#art', url: src.url, poster: ctx.a.backdrop || '', type: isHls ? 'm3u8' : isDash ? 'mpd' : '',
-      customType: {m3u8: (v, url) => attachHls(v, url), mpd: (v, url) => attachDash(v, url)},
+      customType: { m3u8: (v, url) => attachHls(v, url), mpd: (v, url) => attachDash(v, url) },
       theme: getComputedStyle(document.documentElement).getPropertyValue('--red').trim() || '#ff4f5e',
-      lang: 'tr', i18n: {tr: ART_TR},
+      lang: 'tr', i18n: { tr: ART_TR },
       volume: Number(store.get('volume', 0.8)), autoplay: false, autoSize: false, autoMini: false,
       setting: true, playbackRate: true, aspectRatio: true, pip: true, fullscreen: true, fullscreenWeb: true,
       hotkey: true, mutex: true, backdrop: true, playsInline: true, miniProgressBar: true, lock: true, fastForward: true, autoOrientation: true,
-      subtitle: firstSub ? {url: firstSub.url, type: firstSub.type || 'vtt', encoding: 'utf-8', escape: true, style: {fontSize: 'clamp(16px, 2.6vw, 30px)', textShadow: '0 1px 3px #000, 0 0 2px #000'}} : {style: {fontSize: 'clamp(16px, 2.6vw, 30px)', textShadow: '0 1px 3px #000, 0 0 2px #000'}},
+      subtitle: firstSub ? { url: firstSub.url, type: firstSub.type || 'vtt', encoding: 'utf-8', escape: true, style: { fontSize: 'clamp(16px, 2.6vw, 30px)', textShadow: '0 1px 3px #000, 0 0 2px #000' } } : { style: { fontSize: 'clamp(16px, 2.6vw, 30px)', textShadow: '0 1px 3px #000, 0 0 2px #000' } },
       settings: subs.length ? [subtitleSetting(p, subs, firstSub)] : [],
-      controls: nextOf(ctx) ? [{position: 'left', index: 15, html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 5v14l9-7zM16 5h2v14h-2z"/></svg>', tooltip: 'Sonraki bölüm', click: () => { const n = nextOf(ctx); if (n) go(ctx, n.s, n.e); }}] : [],
+      controls: nextOf(ctx) ? [{ position: 'left', index: 15, html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 5v14l9-7zM16 5h2v14h-2z"/></svg>', tooltip: 'Sonraki bölüm', click: () => { const n = nextOf(ctx); if (n) go(ctx, n.s, n.e); } }] : [],
     });
     p.art.on('video:volumechange', () => store.set('volume', p.art.volume));
     p.art.on('play', () => {
       if (!store.get('autoFs', false) || p.fsTried) return;
       p.fsTried = true;
-      try { p.art.fullscreen = true; } catch { try { p.art.fullscreenWeb = true; } catch {} }
+      try { p.art.fullscreen = true; } catch { try { p.art.fullscreenWeb = true; } catch { } }
     });
     video = p.art.video;
     p.cleanup.push(() => p.art.destroy(false));
@@ -1858,7 +1895,7 @@ async function mountPlayer(ctx, index) {
     video = $('#video');
     for (const t of subs) {
       const tr = document.createElement('track');
-      Object.assign(tr, {kind: 'subtitles', label: t.label, srclang: t.lang, src: t.url});
+      Object.assign(tr, { kind: 'subtitles', label: t.label, srclang: t.lang, src: t.url });
       if (t === firstSub) tr.default = true;
       video.append(tr);
     }
@@ -1872,7 +1909,7 @@ async function mountPlayer(ctx, index) {
   setupSkip(ctx, video, p);
   // Türkçe altyazısı olmayan yabancı kaynaklara Türkçe altyazı ekle (sunucuda Wyzie anahtarı varsa)
   if (p.art && SUBS_ON && src.lang !== 'tr' && !subs.some(t => t.lang === 'tr') && !isAnimeArchive(src)) addTurkishSubs(ctx, p, subs);
-  video.addEventListener('timeupdate', () => { if (video.currentTime > 2) ctx.played = true; if (video.currentTime > 20) srcMemory.set(ctx.a, 'source', src.name); }, {once: false, passive: true});
+  video.addEventListener('timeupdate', () => { if (video.currentTime > 2) ctx.played = true; if (video.currentTime > 20) srcMemory.set(ctx.a, 'source', src.name); }, { once: false, passive: true });
 
   const k = `${keyOf(ctx.a)}:${ctx.s}:${ctx.e}`;
   let lastSave = 0;
@@ -1889,13 +1926,15 @@ async function mountPlayer(ctx, index) {
 }
 // ArtPlayer altyazı ayarı (vtt ve srt)
 function subtitleSetting(p, list, current) {
-  return {name: 'subs', html: 'Altyazı', tooltip: current?.label || 'Kapalı', selector: [{html: 'Kapalı', off: true}, ...list.map(t => ({html: t.label, url: t.url, type: t.type || 'vtt', default: t === current}))],
-    onSelect(item) { if (item.off) p.art.subtitle.show = false; else { p.art.subtitle.show = true; p.art.subtitle.switch(item.url, {name: item.html, type: item.type}); } return item.html; }};
+  return {
+    name: 'subs', html: 'Altyazı', tooltip: current?.label || 'Kapalı', selector: [{ html: 'Kapalı', off: true }, ...list.map(t => ({ html: t.label, url: t.url, type: t.type || 'vtt', default: t === current }))],
+    onSelect(item) { if (item.off) p.art.subtitle.show = false; else { p.art.subtitle.show = true; p.art.subtitle.switch(item.url, { name: item.html, type: item.type }); } return item.html; }
+  };
 }
 const isAnimeArchive = src => src.origin === 'local' || src.origin === 'manifest';
 async function addTurkishSubs(ctx, p, existing) {
   let d;
-  try { d = await api(`/api/subs/${ctx.a.kind}/${ctx.a.id}?s=${ctx.s}&e=${ctx.e}`, 15000, {quiet: true}); } catch { return; }
+  try { d = await api(`/api/subs/${ctx.a.kind}/${ctx.a.id}?s=${ctx.s}&e=${ctx.e}`, 15000, { quiet: true }); } catch { return; }
   const extra = d?.subtitles || [];
   if (!extra.length || player !== p || !p.art) return;
   const all = [...extra, ...existing];
@@ -1903,9 +1942,9 @@ async function addTurkishSubs(ctx, p, existing) {
     if (existing.length) p.art.setting.update(subtitleSetting(p, all, extra[0]));
     else p.art.setting.add(subtitleSetting(p, all, extra[0]));
     p.art.subtitle.show = true;
-    p.art.subtitle.switch(extra[0].url, {name: extra[0].label, type: extra[0].type});
+    p.art.subtitle.switch(extra[0].url, { name: extra[0].label, type: extra[0].type });
     toast('Türkçe altyazı eklendi', 'success');
-  } catch {}
+  } catch { }
 }
 // AniSkip: anime bölümlerinde giriş / bitiş / özet aralıkları (MAL id + bölüm). Düğmeyle ya da ayara göre otomatik atlar.
 function setupSkip(ctx, video, p) {
@@ -1919,14 +1958,14 @@ function setupSkip(ctx, video, p) {
   const label = t => /op/.test(t) ? 'Girişi atla' : /ed/.test(t) ? 'Bitişi atla' : 'Özeti atla';
   video.addEventListener('loadedmetadata', async () => {
     try {
-      const r = await fetch(`https://api.aniskip.com/v2/skip-times/${ids.mal}/${ids.ep}?types=op&types=ed&types=mixed-op&types=mixed-ed&types=recap&episodeLength=${Math.round(video.duration) || 0}`, {signal: AbortSignal.timeout(8000)});
+      const r = await fetch(`https://api.aniskip.com/v2/skip-times/${ids.mal}/${ids.ep}?types=op&types=ed&types=mixed-op&types=mixed-ed&types=recap&episodeLength=${Math.round(video.duration) || 0}`, { signal: AbortSignal.timeout(8000) });
       const d = await r.json();
-      ranges = (d.results || []).map(x => ({type: x.skipType, start: x.interval.startTime, end: x.interval.endTime})).filter(x => x.end > x.start);
-    } catch {}
-  }, {once: true});
+      ranges = (d.results || []).map(x => ({ type: x.skipType, start: x.interval.startTime, end: x.interval.endTime })).filter(x => x.end > x.start);
+    } catch { }
+  }, { once: true });
   const done = new Set();
   let meta = false;
-  video.addEventListener('loadedmetadata', () => { meta = true; }, {once: true});
+  video.addEventListener('loadedmetadata', () => { meta = true; }, { once: true });
   const onTime = () => {
     const t = video.currentTime, cur = ranges.find(x => t >= x.start && t < x.end - 1);
     if (!cur && meta && !ranges.length && t > 4 && t < 90) {
@@ -1985,10 +2024,10 @@ function stageError(ctx, msg) {
 function destroyPlayer() {
   if (!player) return;
   const previous = player; player = null;
-  previous.cleanup.slice().reverse().forEach(f => { try { f(); } catch {} });
-  try { previous.hls?.destroy(); } catch {}
-  try { previous.dash?.reset(); } catch {}
-  if (!previous.art && previous.video) { try { previous.video.pause(); previous.video.removeAttribute('src'); previous.video.load(); } catch {} }
+  previous.cleanup.slice().reverse().forEach(f => { try { f(); } catch { } });
+  try { previous.hls?.destroy(); } catch { }
+  try { previous.dash?.reset(); } catch { }
+  if (!previous.art && previous.video) { try { previous.video.pause(); previous.video.removeAttribute('src'); previous.video.load(); } catch { } }
   player = null;
 }
 
@@ -2010,12 +2049,13 @@ function openSearch() {
   const app = document.documentElement.dataset.app;
   if (app === 'hub' || app === 'lovellify') return;
   const live = $('#livetv-search');
-  if (live && document.documentElement.dataset.section === 'livetv') { live.focus(); live.scrollIntoView({block: 'center', behavior: reduceMotion ? 'auto' : 'smooth'}); return; }
+  if (live && document.documentElement.dataset.section === 'livetv') { live.focus(); live.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); return; }
   if (!sd.open) sd.showModal();
   si.select();
   if (si.value.trim().length < 2) searchIdle();
 }
 $('#search-open').onclick = openSearch;
+document.addEventListener('click', e => { if (e.target.closest?.('[data-open-search]')) { e.preventDefault(); openSearch(); } });
 $('#search-close').onclick = () => sd.close();
 sd.addEventListener('click', e => { if (e.target === sd) sd.close(); });
 si.addEventListener('input', () => {
@@ -2023,7 +2063,8 @@ si.addEventListener('input', () => {
   const q = si.value.trim(), seq = ++searchSeq;
   if (q.length < 2) { searchIdle(); return; }
   sr.innerHTML = loading('Aranıyor');
-  searchTimer = setTimeout(async () => {    try {
+  searchTimer = setTimeout(async () => {
+    try {
       const d = await api(withSection(`/api/search?q=${encodeURIComponent(q)}`));
       if (seq !== searchSeq) return;
       const top = d.items.slice(0, 14);
@@ -2085,7 +2126,7 @@ if (sideToggle) {
   };
 }
 $('#side')?.addEventListener('click', e => {
-  if (e.target.closest('a') && matchMedia('(max-width: 860px)').matches) {
+  if (e.target.closest('a, [data-open-search], [data-open-settings]') && matchMedia('(max-width: 860px)').matches) {
     $('#side')?.classList.remove('open');
     mainNav?.classList.remove('open');
     hamburger?.setAttribute('aria-expanded', 'false');
@@ -2135,17 +2176,17 @@ function themeLabel() {
 const sysLight = matchMedia('(prefers-color-scheme: light)');
 const themeMode = () => { try { const t = localStorage.getItem('lovell.theme'); return ['system', 'light', 'dark', 'kitty'].includes(t) ? t : 'dark'; } catch { return 'dark'; } };
 function applyTheme(mode, persist = true) {
-  try { localStorage.setItem('lovell.theme', mode); } catch {}
+  try { localStorage.setItem('lovell.theme', mode); } catch { }
   document.documentElement.dataset.theme = mode === 'kitty' ? 'kitty' : mode === 'light' || (mode === 'system' && sysLight.matches) ? 'light' : 'dark';
   themeLabel();
   if (persist && profile) {
-    profile.prefs = {...(profile.prefs || {}), ...skinPrefs(), theme: mode};
+    profile.prefs = { ...(profile.prefs || {}), ...skinPrefs(), theme: mode };
     store.set('profileMeta', profile);
     scheduleSync();
   }
 }
 function skinPrefs() {
-  return {theme: themeMode(), accent: store.get('accent', '') || '', wall: store.get('wall', '') || ''};
+  return { theme: themeMode(), accent: store.get('accent', '') || '', wall: store.get('wall', '') || '' };
 }
 function applySkin(accent, wall) {
   const root = document.documentElement;
@@ -2183,10 +2224,10 @@ const M3U_URL = 'https://raw.githubusercontent.com/falsisdev/anthology/main/prov
 const IPTV_ORG_TR = 'https://iptv-org.github.io/iptv/countries/tr.m3u';
 let liveCache = null;     // {at, list}
 // iptv-org kategorileri İngilizce; Türkçe gruplara çevir, adlardaki "(720p)", "[Not 24/7]" gibi ekleri temizle.
-const IPTV_GROUP = {news: '🇹🇷 HABER KANALLARI', sports: '🇹🇷 SPOR KANALLARI', movies: '🇹🇷 SİNEMA KANALLARI', music: '🇹🇷 MÜZİK KANALLARI', documentary: '🇹🇷 BELGESEL KANALLARI', kids: '🇹🇷 BELGESEL KANALLARI', education: '🇹🇷 BELGESEL KANALLARI', animation: '🇹🇷 BELGESEL KANALLARI'};
+const IPTV_GROUP = { news: '🇹🇷 HABER KANALLARI', sports: '🇹🇷 SPOR KANALLARI', movies: '🇹🇷 SİNEMA KANALLARI', music: '🇹🇷 MÜZİK KANALLARI', documentary: '🇹🇷 BELGESEL KANALLARI', kids: '🇹🇷 BELGESEL KANALLARI', education: '🇹🇷 BELGESEL KANALLARI', animation: '🇹🇷 BELGESEL KANALLARI' };
 function fromIptvOrg(ch) {
   const first = String(ch.group || '').split(';')[0].trim().toLowerCase();
-  return {...ch, name: ch.name.replace(/\s*\((\d{3,4}p|\d+i)\)/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim(), group: IPTV_GROUP[first] || '🇹🇷 Yerel & Diğer', extra: true};
+  return { ...ch, name: ch.name.replace(/\s*\((\d{3,4}p|\d+i)\)/gi, '').replace(/\s*\[[^\]]*\]/g, '').trim(), group: IPTV_GROUP[first] || '🇹🇷 Yerel & Diğer', extra: true };
 }
 const chKey = n => String(n || '').toLocaleLowerCase('tr').replace(/\b(hd|sd|fhd|uhd|4k|tv|türk|turk)\b/g, '').replace(/[^a-z0-9çğıöşü]+/g, '');
 function mergeChannels(primary, extra) {
@@ -2198,25 +2239,164 @@ let liveOrder = [];       // ekrandaki sırayla tüm kanallar (kanal değiştirm
 // Kanal listesi oturum boyunca önbellekte tutulur; her girişte GitHub'dan yeniden indirilmez.
 async function fetchChannels() {
   if (liveCache && Date.now() - liveCache.at < 15 * 60e3) return liveCache.list;
-  try { const c = JSON.parse(sessionStorage.getItem('lovell.m3u')); if (c?.list?.length && Date.now() - c.at < 30 * 60e3) return (liveCache = c).list; } catch {}
+  try { const c = JSON.parse(sessionStorage.getItem('lovell.m3u')); if (c?.list?.length && Date.now() - c.at < 30 * 60e3) return (liveCache = c).list; } catch { }
   busyStart();
   try {
     // İki açık liste birlikte okunur: Anthology listesi (öncelikli) + iptv-org'un Türkiye arşivi.
-    const get = url => fetch(url, {signal: AbortSignal.timeout(15000)}).then(r => r.ok ? r.text() : Promise.reject(Error(`HTTP ${r.status}`)));
+    const get = url => fetch(url, { signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.text() : Promise.reject(Error(`HTTP ${r.status}`)));
     const [main, extra] = await Promise.allSettled([get(M3U_URL), get(IPTV_ORG_TR)]);
     if (main.status === 'rejected' && extra.status === 'rejected') throw Error(`Kanal listesi alınamadı (${main.reason?.message || 'bağlantı yok'})`);
     const list = mergeChannels(main.status === 'fulfilled' ? parseM3U(main.value) : [], extra.status === 'fulfilled' ? parseM3U(extra.value).map(fromIptvOrg) : []);
     if (!list.length) throw Error('Kanal listesi boş geldi');
-    liveCache = {at: Date.now(), list};
-    try { sessionStorage.setItem('lovell.m3u', JSON.stringify(liveCache)); } catch {}
+    liveCache = { at: Date.now(), list };
+    try { sessionStorage.setItem('lovell.m3u', JSON.stringify(liveCache)); } catch { }
     return list;
   } finally { busyEnd(); }
 }
+// ---------------- +18 (yetişkin) sekmesi ----------------
+// Kaynaklar kendi sitelerinin arama uçlarından gelir; oynatma gömülü iframe iledir (X-Frame-Options yok).
+// Bazı kaynaklarda (XVideos) doğrudan HLS de çıkarılır; o varsa kendi oynatıcımızda, yoksa iframe'de açılır.
+const ADULT_SITES = [
+  { id: 'pornhub', label: 'Pornhub' },
+  { id: 'eporner', label: 'Eporner' },
+  { id: 'xvideos', label: 'XVideos' },
+  { id: 'xhamster', label: 'xHamster' },
+  { id: 'doeda', label: 'Doeda (TR)' },
+];
+// Varsayılan: Türkçe site en başta (Doeda), sonra yabancı kaynaklar.
+let adultState = { q: '', sites: ['doeda', 'pornhub', 'xvideos'], items: [], loading: false, error: '' };
+
+function adultCard(item) {
+  return `<article class="adult-card">
+    <a class="adult-thumb" href="#/18/video/${esc(item.id)}" data-adult="${esc(item.id)}">
+      ${item.thumb ? `<img src="${esc(item.thumb)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}
+      <span class="adult-site">${esc(ADULT_SITES.find(s => s.id === item.site)?.label || item.site)}</span>
+      ${item.duration ? `<span class="adult-dur">${esc(item.duration)}</span>` : ''}
+      <span class="adult-play" aria-hidden="true">${PLAY}</span>
+    </a>
+    <p class="adult-title">${esc(String(item.name || '').replace(/^[^·]+·\s*/, ''))}</p>
+  </article>`;
+}
+
+function adultSkeleton() {
+  return `<div class="adult-grid">${Array.from({ length: 12 }, () => '<span class="skeleton sk-adult"></span>').join('')}</div>`;
+}
+
+async function searchAdultVideos(v) {
+  const q = adultState.q.trim();
+  if (!q) { adultState.items = []; adultState.error = ''; renderAdultResults(); return; }
+  adultState.loading = true; adultState.error = '';
+  renderAdultResults();
+  try {
+    const p = new URLSearchParams({ q, sites: adultState.sites.join(','), limit: '24' });
+    const data = await api(`/api/adult/search?${p}`);
+    if (v !== routeId) return;
+    adultState.items = Array.isArray(data.items) ? data.items : [];
+    if (!adultState.items.length) adultState.error = 'Sonuç yok. Başka bir kelime dene.';
+  } catch (e) {
+    if (v !== routeId) return;
+    adultState.error = e.message || 'Arama yapılamadı';
+    adultState.items = [];
+  } finally {
+    if (v === routeId) { adultState.loading = false; renderAdultResults(); }
+  }
+}
+
+function renderAdultResults() {
+  const box = $('#adult-results');
+  if (!box) return;
+  if (adultState.loading) { box.innerHTML = adultSkeleton(); return; }
+  if (adultState.error) {
+    box.innerHTML = emptyState({ icon: 'tv', title: adultState.error, text: adultState.q ? 'Kaynak siteler bazen geçici olarak yavaşlar.' : 'Kutuya bir kelime yazıp ara.' });
+    return;
+  }
+  if (!adultState.items.length) {
+    box.innerHTML = emptyState({ icon: 'tv', title: 'Aramaya hazır', text: 'Pornhub, Eporner, XVideos ve xHamster aynı anda aranır.' });
+    return;
+  }
+  box.innerHTML = `<p class="adult-count">${adultState.items.length} sonuç</p><div class="adult-grid">${adultState.items.map(adultCard).join('')}</div>`;
+  imgFallback(box);
+}
+
+async function viewAdult(v) {
+  document.title = '+18 — LOVELL';
+  main.innerHTML = `<div class="page adult-page">
+    <header class="adult-head">
+      <p class="eyebrow"><span class="adult-badge">18+</span> Yetişkin</p>
+      <h1>+18</h1>
+      <p class="adult-sub">Dört kaynak aynı anda aranır; seçtiğin video gömülü oynatıcıda açılır.</p>
+      <form class="adult-search" id="adult-form" role="search">
+        <input id="adult-input" type="search" placeholder="Kelime yaz (ör. türk, amateur)" autocomplete="off" enterkeyhint="search" value="${esc(adultState.q)}" aria-label="Yetişkin video ara">
+        <button class="btn btn-play" type="submit">Ara</button>
+      </form>
+      <div class="adult-sites" role="group" aria-label="Kaynaklar">
+        ${ADULT_SITES.map(s => `<button type="button" class="chip${adultState.sites.includes(s.id) ? ' on' : ''}" data-adult-site="${s.id}" aria-pressed="${adultState.sites.includes(s.id)}">${esc(s.label)}</button>`).join('')}
+      </div>
+    </header>
+    <div id="adult-results"></div>
+  </div>`;
+  $('#adult-form').onsubmit = e => { e.preventDefault(); adultState.q = $('#adult-input').value; searchAdultVideos(v); };
+  $$('[data-adult-site]').forEach(b => {
+    b.onclick = () => {
+      const id = b.dataset.adultSite;
+      const on = adultState.sites.includes(id);
+      if (on && adultState.sites.length === 1) return;   // en az bir kaynak açık kalır
+      adultState.sites = on ? adultState.sites.filter(x => x !== id) : [...adultState.sites, id];
+      b.classList.toggle('on', !on);
+      b.setAttribute('aria-pressed', String(!on));
+      if (adultState.q) searchAdultVideos(v);
+    };
+  });
+  renderAdultResults();
+  if (adultState.q && !adultState.items.length) searchAdultVideos(v);
+  if (!adultState.q) $('#adult-input')?.focus({ preventScroll: true });
+}
+
+// Tek video sayfası: önce yalnız iskelet; doğrudan HLS varsa kendi oynatıcımız, yoksa iframe açılır.
+async function viewAdultVideo(v, rawId) {
+  main.innerHTML = `<div class="page">${loading('Video hazırlanıyor')}</div>`;
+  let data;
+  try { data = await api(`/api/adult/video/${encodeURIComponent(rawId)}`); } catch (e) {
+    if (v !== routeId) return;
+    main.innerHTML = `<div class="page">${errorBox(e)}</div>`;
+    return;
+  }
+  if (v !== routeId) return;
+  const embed = data.embed;
+  if (!embed?.url) { main.innerHTML = `<div class="page">${errorBox(Error('Video bulunamadı'))}</div>`; return; }
+  const site = ADULT_SITES.find(s => s.id === embed.site)?.label || embed.site;
+  const stream = (data.sources || []).find(s => s.url);
+  main.innerHTML = `<div class="page adult-page">
+    <p class="eyebrow"><a href="#/18">+18</a> · ${esc(site)}</p>
+    <h1 class="adult-vtitle">${esc(String(embed.name || '').replace(/^[^·]+·\s*/, ''))}</h1>
+    <div class="adult-stage vidrift-wrap">${stream
+      ? `<video id="adult-video" class="adult-video" src="${esc(stream.url)}" controls autoplay playsinline preload="metadata" poster="${esc(embed.thumb || '')}"></video>`
+      : `<iframe class="vidrift-frame" src="${esc(embed.url)}" allowfullscreen
+        allow="autoplay; fullscreen; encrypted-media *; autoplay *; fullscreen *; picture-in-picture *"
+        title="${esc(embed.name || 'Video')}" referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
+    <div class="adult-actions">
+      <a class="btn btn-ghost btn-sm" href="${esc(embed.url)}" target="_blank" rel="noopener noreferrer">Kaynağı yeni sekmede aç</a>
+      <a class="btn btn-ghost btn-sm" href="#/18">← Aramaya dön</a>
+    </div>
+  </div>`;
+  // Doğrudan akış açılmazsa çerçeveye düş (ör. referer değişimi)
+  const av = $('#adult-video');
+  if (av) av.onerror = () => {
+    if (av.dataset.fell) return;
+    av.dataset.fell = '1';
+    av.replaceWith(Object.assign(document.createElement('iframe'), {
+      className: 'vidrift-frame', src: embed.url, allowFullscreen: true,
+      allow: 'autoplay; fullscreen; encrypted-media *', referrerPolicy: 'strict-origin-when-cross-origin', title: embed.name || 'Video',
+    }));
+  };
+  setStatus?.(site);
+}
+
 function liveSkeleton() {
   return `<div class="page livetv-page" role="status" aria-label="Kanallar yükleniyor">
     <header class="live-head"><div><p class="live-badge"><i></i>CANLI</p><h1>Canlı TV</h1><span class="skeleton" style="width:240px;height:16px;margin-top:14px"></span></div><span class="skeleton" style="width:min(340px,100%);height:46px;border-radius:999px"></span></header>
-    <div class="livetv-cats">${Array.from({length: 7}, (_, i) => `<span class="skeleton" style="width:${[80, 96, 84, 92, 100, 150, 140][i]}px;height:38px;border-radius:999px;flex:none"></span>`).join('')}</div>
-    <div class="ch-group"><span class="skeleton" style="width:180px;height:28px;margin-bottom:16px"></span><div class="livetv-grid">${Array.from({length: 14}, () => '<span class="skeleton sk-ch"></span>').join('')}</div></div>
+    <div class="livetv-cats">${Array.from({ length: 7 }, (_, i) => `<span class="skeleton" style="width:${[80, 96, 84, 92, 100, 150, 140][i]}px;height:38px;border-radius:999px;flex:none"></span>`).join('')}</div>
+    <div class="ch-group"><span class="skeleton" style="width:180px;height:28px;margin-bottom:16px"></span><div class="livetv-grid">${Array.from({ length: 14 }, () => '<span class="skeleton sk-ch"></span>').join('')}</div></div>
   </div>`;
 }
 async function viewLiveTV(v) {
@@ -2224,7 +2404,7 @@ async function viewLiveTV(v) {
   let channels = [];
   try { channels = await fetchChannels(); } catch (e) {
     if (v !== routeId) return;
-    main.innerHTML = `<div class="page">${emptyState({icon: 'tv', title: navigator.onLine ? 'Kanal listesi alınamadı' : 'İnternet bağlantısı yok', text: `${esc(e.name === 'TimeoutError' ? 'Kanal listesi zamanında yanıt vermedi' : e.message)}. Biraz sonra tekrar dene.`, actions: '<button class="btn btn-play" type="button" data-retry>Tekrar dene</button>'})}</div>`;
+    main.innerHTML = `<div class="page">${emptyState({ icon: 'tv', title: navigator.onLine ? 'Kanal listesi alınamadı' : 'İnternet bağlantısı yok', text: `${esc(e.name === 'TimeoutError' ? 'Kanal listesi zamanında yanıt vermedi' : e.message)}. Biraz sonra tekrar dene.`, actions: '<button class="btn btn-play" type="button" data-retry>Tekrar dene</button>' })}</div>`;
     return;
   }
   if (v !== routeId) return;
@@ -2233,16 +2413,16 @@ async function viewLiveTV(v) {
 
 // Kanal kategorileri: M3U'daki "🇹🇷 SPOR KANALLARI" gibi başlıkları sadeleştirip sıralar.
 const LIVE_GROUPS = [
-  {key: 'ULUSAL', name: 'Ulusal', icon: '<path d="M3 5h14v9H3zM7 17h6"/>', h: 210},
-  {key: 'SPOR', name: 'Spor', icon: '<circle cx="10" cy="10" r="7"/><path d="M10 3v14M3 10h14M5 5c3 3 7 3 10 0M5 15c3-3 7-3 10 0"/>', h: 140},
-  {key: 'HABER', name: 'Haber', icon: '<path d="M3 4h11v12H5a2 2 0 0 1-2-2zM14 7h3v7a2 2 0 0 1-2 2M6 7h5M6 10h5M6 13h3"/>', h: 0},
-  {key: 'SİNEMA', name: 'Sinema', icon: '<rect x="3" y="4" width="14" height="12" rx="1"/><path d="M7 4v12M13 4v12M3 8h4M3 12h4M13 8h4M13 12h4"/>', h: 275},
-  {key: 'BELGESEL', name: 'Belgesel & Çocuk', icon: '<path d="M10 3c4 0 7 3 7 7s-3 7-7 7-7-3-7-7 3-7 7-7zM3 10h14M10 3c2 2 3 4.5 3 7s-1 5-3 7c-2-2-3-4.5-3-7s1-5 3-7z"/>', h: 95},
-  {key: 'MÜZİK', name: 'Müzik & Eğlence', icon: '<path d="M7 15V4l10-2v11"/><circle cx="5" cy="15" r="2"/><circle cx="15" cy="13" r="2"/>', h: 320},
+  { key: 'ULUSAL', name: 'Ulusal', icon: '<path d="M3 5h14v9H3zM7 17h6"/>', h: 210 },
+  { key: 'SPOR', name: 'Spor', icon: '<circle cx="10" cy="10" r="7"/><path d="M10 3v14M3 10h14M5 5c3 3 7 3 10 0M5 15c3-3 7-3 10 0"/>', h: 140 },
+  { key: 'HABER', name: 'Haber', icon: '<path d="M3 4h11v12H5a2 2 0 0 1-2-2zM14 7h3v7a2 2 0 0 1-2 2M6 7h5M6 10h5M6 13h3"/>', h: 0 },
+  { key: 'SİNEMA', name: 'Sinema', icon: '<rect x="3" y="4" width="14" height="12" rx="1"/><path d="M7 4v12M13 4v12M3 8h4M3 12h4M13 8h4M13 12h4"/>', h: 275 },
+  { key: 'BELGESEL', name: 'Belgesel & Çocuk', icon: '<path d="M10 3c4 0 7 3 7 7s-3 7-7 7-7-3-7-7 3-7 7-7zM3 10h14M10 3c2 2 3 4.5 3 7s-1 5-3 7c-2-2-3-4.5-3-7s1-5 3-7z"/>', h: 95 },
+  { key: 'MÜZİK', name: 'Müzik & Eğlence', icon: '<path d="M7 15V4l10-2v11"/><circle cx="5" cy="15" r="2"/><circle cx="15" cy="13" r="2"/>', h: 320 },
 ];
 const liveGroupOf = raw => {
   const up = String(raw || '').toLocaleUpperCase('tr');
-  return LIVE_GROUPS.find(g => up.includes(g.key)) || {key: 'DIGER', name: String(raw || 'Diğer').replace(/^[^\p{L}\d]+/u, '').trim() || 'Diğer', icon: '<circle cx="10" cy="10" r="6"/>', h: 40};
+  return LIVE_GROUPS.find(g => up.includes(g.key)) || { key: 'DIGER', name: String(raw || 'Diğer').replace(/^[^\p{L}\d]+/u, '').trim() || 'Diğer', icon: '<circle cx="10" cy="10" r="6"/>', h: 40 };
 };
 const FAV_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.8l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5L2.8 8l5-.6z"/></svg>';
 const liveFavs = () => store.get('liveFav', []);
@@ -2253,7 +2433,7 @@ function renderLiveTV(channels) {
   channels.forEach(ch => {
     const g = liveGroupOf(ch.group);
     ch.cat = g.name;
-    if (!groups.has(g.name)) groups.set(g.name, {...g, items: []});
+    if (!groups.has(g.name)) groups.set(g.name, { ...g, items: [] });
     groups.get(g.name).items.push(ch);
   });
   const ordered = [...groups.values()].sort((x, y) => {
@@ -2325,10 +2505,10 @@ function renderLiveTV(channels) {
     $$('.cat-btn').forEach(b => b.classList.toggle('active', b === btn));
     cat = btn.dataset.cat;
     apply();
-    if (cat) window.scrollTo({top: Math.max(0, page.offsetTop - 70), behavior: reduceMotion ? 'auto' : 'smooth'});
+    if (cat) window.scrollTo({ top: Math.max(0, page.offsetTop - 70), behavior: reduceMotion ? 'auto' : 'smooth' });
   });
   $('#livetv-search').addEventListener('input', apply);
-  $$('.ch-logo img', page).forEach(img => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), {className: 'ch-ph', textContent: img.closest('.ch-card').dataset.name.slice(0, 2)})); }, {once: true}));
+  $$('.ch-logo img', page).forEach(img => img.addEventListener('error', () => { img.replaceWith(Object.assign(document.createElement('span'), { className: 'ch-ph', textContent: img.closest('.ch-card').dataset.name.slice(0, 2) })); }, { once: true }));
 }
 
 function parseM3U(text) {
@@ -2338,7 +2518,7 @@ function parseM3U(text) {
   for (const line of lines) {
     const l = line.trim();
     if (l.startsWith('#EXTINF:')) {
-      current = {name: '', logo: '', group: '', url: ''};
+      current = { name: '', logo: '', group: '', url: '' };
       const nameM = l.match(/,(.+)$/);
       if (nameM) current.name = nameM[1].trim();
       const logoM = l.match(/tvg-logo="([^"]+)"/);
@@ -2407,20 +2587,20 @@ function openLiveChannel(url) {
   const drawSide = () => {
     const q = $('input', side).value.toLocaleLowerCase('tr').trim();
     sideList.innerHTML = liveOrder.map((c, k) => (!q || c.name.toLocaleLowerCase('tr').includes(q)) ? `<li><button type="button" data-tune="${k}" class="${k === i ? 'on' : ''}" ${k === i ? 'aria-current="true"' : ''}><span class="side-logo">${c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy">` : esc(c.name.slice(0, 2))}</span><span>${esc(c.name)}<small>${esc(c.cat || '')}</small></span></button></li>` : '').join('') || '<li class="muted pad">Kanal bulunamadı</li>';
-    $$('img', sideList).forEach(img => img.addEventListener('error', () => img.remove(), {once: true}));
+    $$('img', sideList).forEach(img => img.addEventListener('error', () => img.remove(), { once: true }));
   };
   const fail = msg => { clearTimeout(stallTimer); setStatus('err', msg, '<button class="btn btn-ghost btn-sm" type="button" data-again>Tekrar dene</button><button class="btn btn-play btn-sm" type="button" data-next>Sonraki kanal</button>'); };
   const tune = k => {
     i = (k + liveOrder.length) % liveOrder.length;
     const ch = liveOrder[i];
-    store.set('liveRecent', [{url: ch.url, name: ch.name, logo: ch.logo, group: ch.group}, ...store.get('liveRecent', []).filter(r => r.url !== ch.url)].slice(0, 8));
+    store.set('liveRecent', [{ url: ch.url, name: ch.name, logo: ch.logo, group: ch.group }, ...store.get('liveRecent', []).filter(r => r.url !== ch.url)].slice(0, 8));
     $('.livetv-modal-logo-wrap', modal).innerHTML = ch.logo ? `<img src="${esc(ch.logo)}" alt="" class="livetv-modal-logo">` : `<span class="livetv-modal-logo ch-ph-sm">${esc(ch.name.slice(0, 2))}</span>`;
-    $('img.livetv-modal-logo', modal)?.addEventListener('error', e => e.target.remove(), {once: true});
+    $('img.livetv-modal-logo', modal)?.addEventListener('error', e => e.target.remove(), { once: true });
     $('.livetv-modal-title', modal).innerHTML = `${esc(ch.name)}<small>${esc(liveGroupOf(ch.group).name)} · ${i + 1} / ${liveOrder.length}</small>`;
     modal.setAttribute('aria-label', `${ch.name} canlı yayın`);
     drawSide();
-    $('[aria-current]', sideList)?.scrollIntoView({block: 'nearest'});
-    try { hls?.destroy(); } catch {}
+    $('[aria-current]', sideList)?.scrollIntoView({ block: 'nearest' });
+    try { hls?.destroy(); } catch { }
     hls = null;
     clearTimeout(stallTimer);
     setStatus('load', `${ch.name} bağlanıyor…`);
@@ -2430,7 +2610,7 @@ function openLiveChannel(url) {
     getHls().then(Hls => {
       if (!document.contains(modal) || liveOrder[i] !== ch) return;
       if (Hls?.isSupported()) {
-        hls = new Hls({maxBufferLength: 30, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2});
+        hls = new Hls({ maxBufferLength: 30, manifestLoadingMaxRetry: 2, levelLoadingMaxRetry: 2 });
         hls.loadSource(ch.url);
         hls.attachMedia(video);
         hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail(d.type === 'networkError' ? 'Yayına bağlanılamadı. Kanal şu an kapalı olabilir.' : 'Yayın çözümlenemedi.'); });
@@ -2444,7 +2624,7 @@ function openLiveChannel(url) {
   video.addEventListener('error', () => { if (!hls && video.getAttribute('src')) fail('Yayın açılamadı.'); });
   const close = quick => {
     clearTimeout(stallTimer);
-    try { hls?.destroy(); } catch {}
+    try { hls?.destroy(); } catch { }
     video.pause(); video.removeAttribute('src'); video.load();
     document.removeEventListener('keydown', onKey, true);
     document.documentElement.classList.remove('modal-open');
@@ -2476,19 +2656,19 @@ function openLiveChannel(url) {
     if (t.matches('.livetv-modal-close')) close();
     else if (t.dataset.zap) tune(i + Number(t.dataset.zap));
     else if (t.dataset.tune) { tune(Number(t.dataset.tune)); if (innerWidth < 760) $('[data-side]', modal).click(); }
-    else if (t.hasAttribute('data-side')) { const on = modal.classList.toggle('side-open'); t.setAttribute('aria-pressed', String(on)); if (on) $('[aria-current]', sideList)?.scrollIntoView({block: 'center'}); }
+    else if (t.hasAttribute('data-side')) { const on = modal.classList.toggle('side-open'); t.setAttribute('aria-pressed', String(on)); if (on) $('[aria-current]', sideList)?.scrollIntoView({ block: 'center' }); }
     else if (t.hasAttribute('data-again')) tune(i);
     else if (t.hasAttribute('data-next')) tune(i + 1);
-    else if (t.hasAttribute('data-play')) { setStatus('load', 'Bağlanıyor…'); video.play().catch(() => {}); }
+    else if (t.hasAttribute('data-play')) { setStatus('load', 'Bağlanıyor…'); video.play().catch(() => { }); }
   });
   $('input', side).addEventListener('input', drawSide);
   // Dokunmatikte videoyu sağa / sola kaydırarak kanal değiştir.
   let sx = null;
   const body = $('.livetv-modal-body', modal);
-  body.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive: true});
-  body.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) tune(i + (dx < 0 ? 1 : -1)); }, {passive: true});
+  body.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+  body.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) tune(i + (dx < 0 ? 1 : -1)); }, { passive: true });
   if (innerWidth >= 1100) { modal.classList.add('side-open'); $('[data-side]', modal).setAttribute('aria-pressed', 'true'); }
-  liveModal = {close};
+  liveModal = { close };
   tune(i);
   requestAnimationFrame(() => modal.classList.add('open'));
   $('.livetv-modal-close', modal).focus();
@@ -2510,7 +2690,7 @@ function ambientColor(url) {
     img.onload = () => {
       try {
         const c = document.createElement('canvas'); c.width = 24; c.height = 14;
-        const g = c.getContext('2d', {willReadFrequently: true});
+        const g = c.getContext('2d', { willReadFrequently: true });
         g.drawImage(img, 0, 0, 24, 14);
         const d = g.getImageData(0, 0, 24, 14).data;
         let r = 0, gg = 0, b = 0, w = 0;
@@ -2569,7 +2749,7 @@ document.addEventListener('click', e => {
     const cardEl = el.closest('.wide');
     cardEl?.classList.add('leaving');
     setTimeout(() => { const row = cardEl?.closest('.shelf, .list-group'); cardEl?.remove(); if (row && !$('.wide', row)) row.remove(); }, reduceMotion ? 0 : 260);
-    toast('Devam et satırından kaldırıldı', 'info', {label: 'Geri al', fn: () => { recent[k] = saved; store.set('recent', recent); scheduleSync(); route(); }});
+    toast('Devam et satırından kaldırıldı', 'info', { label: 'Geri al', fn: () => { recent[k] = saved; store.set('recent', recent); scheduleSync(); route(); } });
   }
 }, true);
 
@@ -2581,7 +2761,7 @@ function bindShuffle() {
     const links = $$('#main .grid a[href^="#/izle"]');
     if (!links.length) return toast('Seçilecek başlık yok');
     const pick = links[Math.floor(Math.random() * links.length)];
-    pick.scrollIntoView({block: 'center', behavior: reduceMotion ? 'auto' : 'smooth'});
+    pick.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
     pick.classList.add('picked');
     setTimeout(() => { location.hash = pick.getAttribute('href'); }, reduceMotion ? 0 : 650);
   };
@@ -2606,7 +2786,7 @@ async function openInfo(key) {
     d.addEventListener('cancel', e => { e.preventDefault(); closeInfo(); });
   }
   const seq = ++qvSeq;
-  const seed = ITEMS.get(key) || {kind, id: Number(id), title: ''};
+  const seed = ITEMS.get(key) || { kind, id: Number(id), title: '' };
   const draw = (a, full) => {
     const movie = isMovie(a);
     const seasons = a.seasons?.length ? a.seasons : [];
@@ -2646,7 +2826,7 @@ async function openInfo(key) {
       const loadEps = async sn => {
         const list = $('#qv-eps', d);
         list.innerHTML = loading('Bölümler yükleniyor');
-        let r; try { r = await api(`/api/episodes/${a.kind}/${a.id}?season=${sn}`); } catch { r = {episodes: []}; }
+        let r; try { r = await api(`/api/episodes/${a.kind}/${a.id}?season=${sn}`); } catch { r = { episodes: [] }; }
         if (seq !== qvSeq || !document.contains(list)) return;
         const eps = r.episodes || [];
         list.innerHTML = eps.length ? eps.slice(0, 60).map(ep => {
@@ -2686,7 +2866,7 @@ function syncBottomNav(part = (location.hash.replace(/^#\/?/, '').split(/[/?]/)[
     $$('[data-bn]', bar).forEach(b => b.onclick = () => {
       const k = b.dataset.bn;
       if (k === 'ara') openSearch();
-      else if (k === 'fav') { const f = $('#live-favs'); if (f && !f.hidden) f.scrollIntoView({behavior: reduceMotion ? 'auto' : 'smooth', block: 'start'}); else toast('Kanal kartındaki yıldızla favori ekleyebilirsin'); }
+      else if (k === 'fav') { const f = $('#live-favs'); if (f && !f.hidden) f.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }); else toast('Kanal kartındaki yıldızla favori ekleyebilirsin'); }
       else $(`.tab-btn[data-tab="${k}"]`)?.click();
     });
     return;
@@ -2729,12 +2909,12 @@ function bindWatchExtras(ctx) {
     const page = Math.floor(first / 50);
     if (Number($('#range')?.value || 0) !== page) { renderEpisodes(ctx, page); if ($('#range')) $('#range').value = page; }
     $$('#ep-list > li').forEach(li => { const n = Number(li.querySelector('.ep-n')?.textContent); const ep = eps.find(x => x.n === n); li.hidden = !!q && !(ep && match(ep)); });
-    if (/^\d+$/.test(q)) $(`#ep-list .ep[href*="&e=${q}"]`)?.scrollIntoView({block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth'});
+    if (/^\d+$/.test(q)) $(`#ep-list .ep[href*="&e=${q}"]`)?.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
   });
 }
 function prevOf(ctx) {
   const i = ctx.episodes.findIndex(x => x.n === ctx.e);
-  return i > 0 ? {s: ctx.s, e: ctx.episodes[i - 1].n} : null;
+  return i > 0 ? { s: ctx.s, e: ctx.episodes[i - 1].n } : null;
 }
 function updateEpNav(ctx) {
   const nav = $('#ep-nav');
@@ -2781,7 +2961,7 @@ function applyAudio(ctx, lang) {
   const i = list.findIndex(e => wantDub ? (e.lang === 'tr-dub' || (e.dub && (e.lang === 'tr' || e.tr))) : (e.lang === 'sub' || (e.tr && !e.dub)));
   if (i < 0) { paintWatchOpts(ctx); toast(ctx.remote === 'loading' ? 'Kaynak araması sürüyor; tamamlandığında tekrar deneyebilirsin' : wantDub ? 'Bu bölümde doğrulanmış Türkçe dublaj kaynağı yok' : 'Türkçe altyazılı kaynak yok'); return; }
   const e = list[i];
-  store.set('embedPref', {id: e.id, lang: e.lang || (wantDub ? 'dub' : 'sub')});
+  store.set('embedPref', { id: e.id, lang: e.lang || (wantDub ? 'dub' : 'sub') });
   paintWatchOpts(ctx);
   mountEmbed(ctx, i);
 }
@@ -2831,7 +3011,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === ',') { e.preventDefault(); openSettings(); }
   else if (app === 'hub' || app === 'lovellify' || app === 'speedfy') return;
   else if (e.key.toLowerCase() === 'g' && !watch) location.hash = '#/listem?g=gecmis';
-  else if (['1', '2', '3'].includes(e.key)) $(`.tab-btn[data-tab="${['anime', 'media', 'livetv'][Number(e.key) - 1]}"]`)?.click();
+  else if (['1', '2', '3', '4'].includes(e.key)) $(`.tab-btn[data-tab="${['anime', 'media', 'livetv', 'adult'][Number(e.key) - 1]}"]`)?.click();
   else if (e.key.toLowerCase() === 't' && watch) $('#theater')?.click();
   else if (e.key.toLowerCase() === 'i' && !watch) $('.hero .btn-info')?.click();
   else if (e.shiftKey && watch && (e.key === 'N' || e.key === 'P')) $(`#ep-nav .ep-step.${e.key === 'N' ? 'next' : 'prev'}`)?.click();
@@ -2841,9 +3021,9 @@ document.addEventListener('keydown', e => {
 const toTop = document.createElement('button');
 toTop.className = 'to-top'; toTop.type = 'button'; toTop.setAttribute('aria-label', 'Sayfanın başına dön');
 toTop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>';
-toTop.onclick = () => window.scrollTo({top: 0, behavior: reduceMotion ? 'auto' : 'smooth'});
+toTop.onclick = () => window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
 document.body.append(toTop);
-addEventListener('scroll', () => toTop.classList.toggle('show', scrollY > 1400), {passive: true});
+addEventListener('scroll', () => toTop.classList.toggle('show', scrollY > 1400), { passive: true });
 
 // ---- Raflarda fareyle sürükleyerek kaydırma ----
 document.addEventListener('dragstart', e => { if (e.target.closest?.('.row')) e.preventDefault(); });
@@ -2865,8 +3045,8 @@ document.addEventListener('pointerdown', e => {
       row.classList.remove('dragging');
       // Sürükleme bitince tıklamayı yut, kart açılmasın.
       const stop = ev => { ev.preventDefault(); ev.stopPropagation(); };
-      row.addEventListener('click', stop, {capture: true, once: true});
-      setTimeout(() => row.removeEventListener('click', stop, {capture: true}), 50);
+      row.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => row.removeEventListener('click', stop, { capture: true }), 50);
     }
   };
   addEventListener('pointermove', move);
@@ -2880,7 +3060,7 @@ document.addEventListener('pointermove', e => {
   const r = li.getBoundingClientRect();
   li.style.setProperty('--mx', (e.clientX - r.left) + 'px');
   li.style.setProperty('--my', (e.clientY - r.top) + 'px');
-}, {passive: true});
+}, { passive: true });
 
 // ---- Vitrinde sessiz fragman (Netflix gibi): birkaç saniye sonra arka planda oynar ----
 let trailerTimer = 0, trailerMuted = true;
@@ -2897,12 +3077,12 @@ function heroTrailer(hero, a, stillCurrent, next) {
       heroVisible.set(hero, en.isIntersecting);
       const f = $('.hero-trailer iframe', hero);
       if (f) ytCmd(f, en.isIntersecting ? 'playVideo' : 'pauseVideo');
-    }, {threshold: .35}).observe(hero);
+    }, { threshold: .35 }).observe(hero);
   }
   trailerTimer = setTimeout(async () => {
     if (!document.contains(hero) || !stillCurrent() || document.hidden || !heroVisible.get(hero)) return;
     let d;
-    try { d = await api(`/api/title/${a.kind}/${a.id}`, 15000, {quiet: true}); } catch { return; }
+    try { d = await api(`/api/title/${a.kind}/${a.id}`, 15000, { quiet: true }); } catch { return; }
     const key = d?.trailer?.site === 'youtube' || d?.trailer?.key ? d.trailer.key : null;
     if (!key || !document.contains(hero) || !stillCurrent()) return;
     const box = document.createElement('div');
@@ -2917,7 +3097,7 @@ function heroTrailer(hero, a, stillCurrent, next) {
       clearTimeout(heroTimer);
       // Fragman oynarken vitrin kendiliğinden değişmez; 40 sn sonra sıradakine geçer.
       heroTimer = setTimeout(() => { if (document.contains(hero) && !hero.matches(':hover, :focus-within')) next(); }, 40000);
-    }, 1400), {once: true});
+    }, 1400), { once: true });
     let mute = $('.hero-mute', hero);
     if (!mute) {
       mute = document.createElement('button');
@@ -2934,17 +3114,17 @@ function drawMute(b) {
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="m17 9 4 6M21 9l-4 6"/></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>';
 }
-function ytCmd(f, func) { try { f.contentWindow?.postMessage(JSON.stringify({event: 'command', func, args: []}), '*'); } catch {} }
+function ytCmd(f, func) { try { f.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); } catch { } }
 document.addEventListener('visibilitychange', () => { const f = $('.hero-trailer iframe'); if (f) ytCmd(f, document.hidden ? 'pauseVideo' : 'playVideo'); });
 
 // ---- Bir karta basılınca ayrıntıları hemen yüklemeye başla (sayfa daha hızlı açılır) ----
 document.addEventListener('pointerdown', e => {
   const m = e.target.closest?.('a[href^="#/izle/"]')?.getAttribute('href').match(/#\/izle\/(tv|movie|al)\/(\d+)/);
   if (m) prefetch(`/api/title/${m[1]}/${m[2]}`);
-}, {passive: true});
+}, { passive: true });
 
 // ---- Üzerine gelince büyüyen önizleme kartı (yalnızca fareyle) ----
-const peek = {el: null, src: null, timer: 0, hideTimer: 0, key: ''};
+const peek = { el: null, src: null, timer: 0, hideTimer: 0, key: '' };
 function peekEl() {
   if (peek.el) return peek.el;
   const el = document.createElement('div');
@@ -2963,7 +3143,7 @@ function hidePeek(now) {
   if (now || reduceMotion || !el.animate) return done();
   const r = peek.src?.getBoundingClientRect(), b = el.getBoundingClientRect();
   const to = r && r.width ? `translate(${r.left + r.width / 2 - (b.left + b.width / 2)}px, ${r.top + r.height / 2 - (b.top + b.height / 2)}px) scale(${r.width / b.width})` : 'scale(.92)';
-  el.animate([{transform: 'none', opacity: 1}, {transform: to, opacity: 0}], {duration: 200, easing: 'cubic-bezier(.4,0,.6,1)'}).onfinish = done;
+  el.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.4,0,.6,1)' }).onfinish = done;
   peek.key = '';
 }
 function hidePeekSoon() { clearTimeout(peek.hideTimer); peek.hideTimer = setTimeout(() => hidePeek(), 140); }
@@ -3006,8 +3186,8 @@ function showPeek(src) {
   ambientFrom(img, el);
   if (!reduceMotion && el.animate) {
     const from = `translate(${r.left + r.width / 2 - (left + w / 2)}px, ${r.top + r.height / 2 - (top + h / 2)}px) scale(${r.width / w})`;
-    el.animate([{transform: from, opacity: .4}, {transform: 'none', opacity: 1}], {duration: 360, easing: 'cubic-bezier(.22,1,.36,1)'});
-    $$('.peek-body > *', el).forEach((c, i) => c.animate([{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 320, delay: 120 + i * 45, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards'}));
+    el.animate([{ transform: from, opacity: .4 }, { transform: 'none', opacity: 1 }], { duration: 360, easing: 'cubic-bezier(.22,1,.36,1)' });
+    $$('.peek-body > *', el).forEach((c, i) => c.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 120 + i * 45, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }));
   }
 }
 document.addEventListener('click', e => {
@@ -3015,12 +3195,12 @@ document.addEventListener('click', e => {
   if (e.target.closest?.('.peek, [data-info]')) return;
   hidePeek(true);
 });
-addEventListener('scroll', () => peek.key && hidePeek(true), {passive: true});
+addEventListener('scroll', () => peek.key && hidePeek(true), { passive: true });
 addEventListener('blur', () => hidePeek(true));
 addEventListener('hashchange', () => hidePeek(true));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePeek(); });
 // Satırlar yatay kayınca da kapat.
-document.addEventListener('scroll', e => { if (peek.key && e.target.classList?.contains('row')) hidePeek(true); }, {capture: true, passive: true});
+document.addEventListener('scroll', e => { if (peek.key && e.target.classList?.contains('row')) hidePeek(true); }, { capture: true, passive: true });
 
 // ---- Ayarlar penceresi: tema, oynatma tercihleri, verileri dışa / içe aktarma ----
 const PREFS = [
@@ -3086,7 +3266,7 @@ function openSettings() {
   $$('[data-pref]', d).forEach(c => c.onchange = () => { store.set(c.dataset.pref, c.checked); if (c.dataset.pref === 'heroTrailer' && !c.checked) { $('.hero-trailer')?.remove(); $('.hero')?.classList.remove('trailer-on'); } });
   $('#set-accent')?.addEventListener('input', e => {
     applySkin(e.target.value, store.get('wall', ''));
-    if (profile) { profile.prefs = {...skinPrefs(), theme: themeMode()}; store.set('profileMeta', profile); scheduleSync(); }
+    if (profile) { profile.prefs = { ...skinPrefs(), theme: themeMode() }; store.set('profileMeta', profile); scheduleSync(); }
   });
   $('#set-wall')?.addEventListener('change', e => {
     const f = e.target.files?.[0];
@@ -3094,7 +3274,7 @@ function openSettings() {
     const reader = new FileReader();
     reader.onload = () => {
       applySkin(store.get('accent', ''), String(reader.result || ''));
-      if (profile) { profile.prefs = {...skinPrefs(), theme: themeMode()}; store.set('profileMeta', profile); scheduleSync(); }
+      if (profile) { profile.prefs = { ...skinPrefs(), theme: themeMode() }; store.set('profileMeta', profile); scheduleSync(); }
       toast('Arkaplan kaydedildi', 'success');
     };
     reader.readAsDataURL(f);
@@ -3103,9 +3283,9 @@ function openSettings() {
   if (!d.open) d.showModal();
 }
 function exportData() {
-  const data = {app: 'lovell', version: 1, exportedAt: new Date().toISOString(), list: myList, progress, recent, liveFav: liveFavs()};
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], {type: 'application/json'}));
-  const a = Object.assign(document.createElement('a'), {href: url, download: `lovell-yedek-${new Date().toISOString().slice(0, 10)}.json`});
+  const data = { app: 'lovell', version: 1, exportedAt: new Date().toISOString(), list: myList, progress, recent, liveFav: liveFavs() };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: `lovell-yedek-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   toast('Yedek dosyası indirildi', 'success');
@@ -3116,10 +3296,10 @@ async function importData(file) {
     if (d?.app !== 'lovell' || !Array.isArray(d.list)) throw Error('Bu bir LOVELL yedeği değil');
     const valid = a => a && /^(tv|movie|al)$/.test(a.kind) && /^\d+$/.test(String(a.id)) && typeof a.title === 'string';
     const known = new Set(myList.map(keyOf));
-    const added = d.list.filter(valid).filter(a => !known.has(keyOf(a))).map(a => ({...slim(a), section: secOf(a)}));
+    const added = d.list.filter(valid).filter(a => !known.has(keyOf(a))).map(a => ({ ...slim(a), section: secOf(a) }));
     myList = [...myList, ...added];
-    if (d.progress && typeof d.progress === 'object') for (const [k, p] of Object.entries(d.progress)) if (p?.d > 0 && !(progress[k]?.at > p.at)) progress[k] = {t: Number(p.t) || 0, d: Number(p.d), at: Number(p.at) || 0};
-    if (d.recent && typeof d.recent === 'object') for (const [k, r] of Object.entries(d.recent)) if (valid(r?.item) && !(recent[k]?.at > r.at)) recent[k] = {item: slim(r.item), s: Number(r.s) || 1, e: Number(r.e) || 1, at: Number(r.at) || 0};
+    if (d.progress && typeof d.progress === 'object') for (const [k, p] of Object.entries(d.progress)) if (p?.d > 0 && !(progress[k]?.at > p.at)) progress[k] = { t: Number(p.t) || 0, d: Number(p.d), at: Number(p.at) || 0 };
+    if (d.recent && typeof d.recent === 'object') for (const [k, r] of Object.entries(d.recent)) if (valid(r?.item) && !(recent[k]?.at > r.at)) recent[k] = { item: slim(r.item), s: Number(r.s) || 1, e: Number(r.e) || 1, at: Number(r.at) || 0 };
     if (Array.isArray(d.liveFav)) store.set('liveFav', [...new Set([...liveFavs(), ...d.liveFav.filter(u => typeof u === 'string')])]);
     store.set('list', myList); store.set('progress', progress); store.set('recent', recent);
     scheduleSync();
@@ -3223,7 +3403,7 @@ function viewProfile() {
     e.preventDefault();
     const name = String(new FormData(e.target).get('name') || '').replace(/\s+/g, ' ').trim().slice(0, 24);
     if (!name) return;
-    profile = {...profile, name};
+    profile = { ...profile, name };
     store.set('profileMeta', profile);
     paintProfile();
     scheduleSync();
@@ -3240,7 +3420,7 @@ function viewProfile() {
     if (!file) return;
     try {
       const avatar = await fileToAvatar(file);
-      profile = {...profile, avatar};
+      profile = { ...profile, avatar };
       store.set('profileMeta', profile);
       paintProfile();
       scheduleSync();
@@ -3249,7 +3429,7 @@ function viewProfile() {
     } catch (err) { toast(err.message, 'error'); }
   };
   $('#profile-photo-clear')?.addEventListener('click', () => {
-    profile = {...profile, avatar: ''};
+    profile = { ...profile, avatar: '' };
     store.set('profileMeta', profile);
     paintProfile();
     scheduleSync();
@@ -3258,7 +3438,7 @@ function viewProfile() {
   });
   $$('.swatch', main).forEach(btn => btn.addEventListener('click', () => {
     const color = Number(btn.dataset.color);
-    profile = {...profile, color};
+    profile = { ...profile, color };
     store.set('profileMeta', profile);
     paintProfile();
     $$('.swatch', main).forEach(b => b.setAttribute('aria-checked', b === btn ? 'true' : 'false'));
@@ -3277,7 +3457,7 @@ function viewProfile() {
     store.set('profileMeta', null);
     store.set('syncDirty', false);
     paintProfile();
-    fetch('/api/profile', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{"leave":true}'}).catch(() => {});
+    fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"leave":true}' }).catch(() => { });
     document.documentElement.dataset.locked = '1';
     const err = $('#entry-err'); if (err) err.textContent = '';
     const text = $('#entry-text'); if (text) text.textContent = 'Araç kutusuna girmek için anahtarını yaz.';
@@ -3286,20 +3466,30 @@ function viewProfile() {
 
 // ---- Araç kutusu ----
 const TOOLS = [
-  {id: 'watch', href: '#/watch', kicker: 'İzle', title: 'İzle', mark: '01', line: 'Anime, film, dizi ve canlı yayın.'},
-  {id: 'lovellify', href: '#/lovellify', kicker: 'Müzik', title: 'Lovellify', mark: '02', line: 'ISRC, etiket, dağıtımcı.'},
-  {id: 'speedfy', href: '#/speedfy', kicker: 'Hız', title: 'Speedfy', mark: '03', line: 'WPM ve doğruluk.'},
-  {id: 'readfy', href: '#/readfy', kicker: 'Manga', title: 'Readfy', mark: '04', line: 'Kaldığın sayfadan devam.'},
-  {id: 'tavsiye', href: '#/tavsiye', kicker: 'Ruh hali', title: 'Tavsiye', mark: '05', line: 'Bugün ne izleyeceğin.'},
-  {id: 'okey', href: '#/okey', kicker: 'Oyun', title: 'Okey', mark: '06', line: '101, Katlamalı ve Düz Okey. Oda kur, arkadaşlarınla oyna.'},
+  { id: 'watch', href: '#/watch', kicker: 'İzle', title: 'İzle', mark: '01', line: 'Anime, film, dizi ve canlı yayın.' },
+  { id: 'lovellify', href: '#/lovellify', kicker: 'Müzik', title: 'Lovellify', mark: '02', line: 'ISRC, etiket, dağıtımcı.' },
+  { id: 'speedfy', href: '#/speedfy', kicker: 'Hız', title: 'Speedfy', mark: '03', line: 'WPM ve doğruluk.' },
+  { id: 'readfy', href: '#/readfy', kicker: 'Manga', title: 'Readfy', mark: '04', line: 'Kaldığın sayfadan devam.' },
+  { id: 'tavsiye', href: '#/tavsiye', kicker: 'Ruh hali', title: 'Tavsiye', mark: '05', line: 'Bugün ne izleyeceğin.' },
+  { id: 'okey', href: '#/okey', kicker: 'Oyun', title: 'Okey', mark: '06', line: '101, Katlamalı ve Düz Okey. Oda kur, arkadaşlarınla oyna.' },
+  { id: 'indir', download: '/api/indir/lovell.msi', kicker: 'Masaüstü', title: 'Lovell Uygulaması', mark: '07', line: 'Windows için kurulum (.msi). İndir ve kur.' },
 ];
+const TOOL_ICONS = {
+  watch: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>',
+  lovellify: '<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  speedfy: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4.2-5"/><circle cx="12" cy="16" r="1.2"/>',
+  readfy: '<path d="M12 6.5C10 5 7 4.5 4 5v13.5c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5V20"/>',
+  tavsiye: '<path d="M12 3.5l1.8 4.7 4.7 1.8-4.7 1.8L12 16.5l-1.8-4.7L5.5 10l4.7-1.8zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+  okey: '<rect x="5.5" y="3" width="13" height="18" rx="2.5"/><circle cx="12" cy="10" r="2.6"/><path d="M9 16h6"/>',
+  indir: '<path d="M12 4v10m0 0 3.5-3.5M12 14l-3.5-3.5"/><path d="M5 18.5h14"/>',
+};
 
 // Okey ayrı alan adında (okey.lovell.love) çalışır; anahtarla tek tıkla giriş bileti alıp oraya geçer.
 async function openOkey(params) {
   main.innerHTML = `<div class="hub"><header class="hub-hero"><p class="eyebrow">Okey</p><h1>Masaya geçiliyor…</h1><p>Lovell anahtarınla giriş yapılıyor.</p></header></div>`;
   try {
     // okey.lovell.love giriş ekranından gelindiyse (ör. davet linki) aynı sayfaya dönülür
-    const data = await apiSend('/api/okey-ticket', 'POST', {next: params?.get('next') || '/'});
+    const data = await apiSend('/api/okey-ticket', 'POST', { next: params?.get('next') || '/' });
     location.href = data.url;
   } catch (e) {
     toast(e.status === 401 ? 'Önce profil anahtarınla gir' : 'Okey açılamadı, tekrar dene', 'error');
@@ -3322,7 +3512,7 @@ const DIST_SRC = {
   spotify_licensor: 'Spotify lisansörü',
   not_found: 'Dağıtımcı doğrulanamadı',
 };
-let musicState = {q: '', result: null, items: null, error: '', loading: false};
+let musicState = { q: '', result: null, items: null, error: '', loading: false };
 let musicAudio = null;
 
 function setApp(app) {
@@ -3342,19 +3532,32 @@ function stopMusic() {
 function viewHub() {
   document.title = 'LOVELL';
   const name = profile?.name || 'LOVELL';
+  // Son izleme vitrininin görseli ve rengi (yalnızca kendi görsel vekilimizden gelen adresler)
+  const art = String(store.get('hubArt', '') || '');
+  const artOk = /^\/api\/img\?[\w%=&.~-]+$/.test(art);
+  const amb = String(store.get('hubAmb', '') || '');
+  if (/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(amb)) document.documentElement.style.setProperty('--page-amb', amb);
   main.innerHTML = `<div class="hub">
     <header class="hub-hero">
-      <p class="eyebrow">Araç kutusu</p>
+      <p class="eyebrow">Hoşgeldin</p>
       <h1>${esc(name)}</h1>
-      <p>Altı araç. Bir anahtar.</p>
+      <p>walla qeqem takıl kafana göre</p>
     </header>
-    <div class="hub-grid">${TOOLS.map(t => `
-      <a class="hub-card" href="${t.href}" data-tool="${t.id}">
+    <div class="hub-grid">${TOOLS.map(t => {
+    const dl = !!t.download;
+    const go = dl
+      ? '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M6 20h12"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+    return `
+      <a class="hub-card" href="${dl ? esc(t.download) : t.href}" data-tool="${t.id}"${dl ? ' download' : ''}${t.id === 'watch' && artOk ? ` style="--art:url('${esc(art)}')"` : ''}>
+        <span class="hub-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${TOOL_ICONS[t.id] || ''}</svg></span>
+        <span class="hub-go" aria-hidden="true">${go}</span>
         <span class="hub-n">${esc(t.mark)}</span>
         <span class="hub-kicker">${esc(t.kicker)}</span>
         <h2>${esc(t.title)}</h2>
         <p>${esc(t.line)}</p>
-      </a>`).join('')}
+      </a>`;
+  }).join('')}
     </div>
   </div>`;
 }
@@ -3426,7 +3629,7 @@ function musicResultHtml(r) {
 function bindMusicResult(r) {
   $('#lf-again')?.addEventListener('click', () => {
     stopMusic();
-    musicState = {q: '', result: null, items: null, error: '', loading: false};
+    musicState = { q: '', result: null, items: null, error: '', loading: false };
     viewLovellify();
   });
   const play = $('#lf-play');
@@ -3486,13 +3689,13 @@ function viewLovellify() {
     const q = String(new FormData(form).get('q') || '').trim();
     if (!q || musicState.loading) return;
     stopMusic();
-    musicState = {q, result: null, items: null, error: '', loading: true};
+    musicState = { q, result: null, items: null, error: '', loading: true };
     viewLovellify();
     try {
-      const out = await apiSend('/api/music/lookup', 'POST', {urlOrId: q});
-      musicState = {q, result: out.data, items: out.collection ? out.items : null, error: '', loading: false};
+      const out = await apiSend('/api/music/lookup', 'POST', { urlOrId: q });
+      musicState = { q, result: out.data, items: out.collection ? out.items : null, error: '', loading: false };
     } catch (err) {
-      musicState = {q, result: null, items: null, error: err.message || 'Parça bilgisi alınamadı.', loading: false};
+      musicState = { q, result: null, items: null, error: err.message || 'Parça bilgisi alınamadı.', loading: false };
     }
     if (document.documentElement.dataset.app === 'lovellify') viewLovellify();
   };
@@ -3509,7 +3712,7 @@ let speedState = null;
 function stopSpeed() {
   clearInterval(speedTimer);
   speedTimer = 0;
-  if (speedState?.status === 'run') speedState = sfFresh({duration: speedState.duration, lang: speedState.lang});
+  if (speedState?.status === 'run') speedState = sfFresh({ duration: speedState.duration, lang: speedState.lang });
 }
 
 function sfPick(lang, n = 90) {
@@ -3570,7 +3773,7 @@ function sfTally(words, typed, duration) {
   const raw = minutes > 0 ? Math.round(((correct + incorrect + extra) / 5) / minutes) : 0;
   const total = correct + incorrect + extra;
   const acc = total > 0 ? Math.round((correct / total) * 100) : 0;
-  return {correct, incorrect, extra, missed, wpm, raw, acc, miss};
+  return { correct, incorrect, extra, missed, wpm, raw, acc, miss };
 }
 function sfSpark(hist) {
   const pts = (hist || []).slice(0, 12).reverse();
@@ -3662,7 +3865,7 @@ async function sfFinish() {
   const stats = sfTally(speedState.words, speedState.typed, speedState.duration);
   speedState.result = stats;
   const hist = store.get('speedHistory', []);
-  hist.unshift({at: Date.now(), wpm: stats.wpm, acc: stats.acc, raw: stats.raw, duration: speedState.duration, lang: speedState.lang, miss: stats.miss});
+  hist.unshift({ at: Date.now(), wpm: stats.wpm, acc: stats.acc, raw: stats.raw, duration: speedState.duration, lang: speedState.lang, miss: stats.miss });
   store.set('speedHistory', hist.slice(0, 24));
   speedState.saving = true;
   viewSpeedfy();
@@ -3673,7 +3876,7 @@ async function sfFinish() {
       wpm: stats.wpm,
       acc: stats.acc,
       raw: stats.raw,
-      chars: {correct: stats.correct, incorrect: stats.incorrect, extra: stats.extra, missed: stats.missed},
+      chars: { correct: stats.correct, incorrect: stats.incorrect, extra: stats.extra, missed: stats.missed },
     });
     if (speedState) {
       speedState.board = out.board || [];
@@ -3695,7 +3898,7 @@ async function sfFinish() {
 async function loadSpeedBoard() {
   if (!speedState) return;
   try {
-    const out = await api(`/api/speed/board?duration=${speedState.duration}&lang=${speedState.lang}`, 12000, {quiet: true});
+    const out = await api(`/api/speed/board?duration=${speedState.duration}&lang=${speedState.lang}`, 12000, { quiet: true });
     if (!speedState || speedState.status === 'run') return;
     speedState.board = out.board || [];
     speedState.me = out.me;
@@ -3704,25 +3907,25 @@ async function loadSpeedBoard() {
     if (box) box.innerHTML = sfBoardHtml(speedState);
     const hint = $('#sf-rank-hint');
     if (hint) hint.textContent = speedState.me ? `Sıralaman: #${speedState.me.rank} · ${speedState.me.wpm} WPM` : 'Bu modda henüz kaydın yok.';
-  } catch {}
+  } catch { }
 }
 
 function bindSpeedfy() {
   if (!speedState) return;
   $$('[data-sf-dur]').forEach(btn => btn.onclick = () => {
     if (speedState.status === 'run') return;
-    speedState = sfFresh({duration: Number(btn.dataset.sfDur), lang: speedState.lang});
+    speedState = sfFresh({ duration: Number(btn.dataset.sfDur), lang: speedState.lang });
     viewSpeedfy();
     loadSpeedBoard();
   });
   $$('[data-sf-lang]').forEach(btn => btn.onclick = () => {
     if (speedState.status === 'run') return;
-    speedState = sfFresh({duration: speedState.duration, lang: btn.dataset.sfLang});
+    speedState = sfFresh({ duration: speedState.duration, lang: btn.dataset.sfLang });
     viewSpeedfy();
     loadSpeedBoard();
   });
   const restart = () => {
-    speedState = sfFresh({duration: speedState.duration, lang: speedState.lang, board: speedState.board, me: speedState.me, total: speedState.total});
+    speedState = sfFresh({ duration: speedState.duration, lang: speedState.lang, board: speedState.board, me: speedState.me, total: speedState.total });
     viewSpeedfy();
     loadSpeedBoard();
   };
@@ -3730,7 +3933,7 @@ function bindSpeedfy() {
   const input = $('#sf-input');
   const stage = $('#sf-stage');
   if (!input) return;
-  const focus = () => input.focus({preventScroll: true});
+  const focus = () => input.focus({ preventScroll: true });
   stage?.addEventListener('click', focus);
   requestAnimationFrame(() => { focus(); sfAlign(); });
   if (!window._sfResize) {
@@ -3821,7 +4024,7 @@ function viewSpeedfy() {
   bindSpeedfy();
 }
 
-let readfyState = {q: '', items: [], suggest: [], total: 0, offset: 0, all: false, boot: false, manga: null, chapter: null, pages: [], page: 0, loading: false, error: ''};
+let readfyState = { q: '', items: [], suggest: [], total: 0, offset: 0, all: false, boot: false, manga: null, chapter: null, pages: [], page: 0, loading: false, error: '' };
 let rfRequest = 0;
 const rfActive = () => document.documentElement.dataset.app === 'readfy';
 async function openReadfyChapter(id, resume = true) {
@@ -3848,7 +4051,7 @@ async function loadReadfyChapters(language, more = false) {
     if (gen !== rfRequest || !rfActive() || st.manga !== manga) return;
     const chapters = more ? [...manga.chapters, ...d.chapters] : d.chapters;
     const seen = new Set();
-    Object.assign(manga, d, {chapters: chapters.filter(c => !seen.has(c.id) && seen.add(c.id))});
+    Object.assign(manga, d, { chapters: chapters.filter(c => !seen.has(c.id) && seen.add(c.id)) });
   } catch (e) { if (gen !== rfRequest || !rfActive()) return; st.error = e.message || 'Bölümler yüklenemedi.'; }
   if (gen === rfRequest && rfActive()) { st.loading = false; viewReadfy(); }
 }
@@ -3922,7 +4125,7 @@ async function viewReadfy() {
       else if (e.key === 'ArrowLeft') { e.preventDefault(); go(st.page - 1); }
       else if (e.key === 'Escape') { st.pages = []; st.chapter = null; viewReadfy(); }
     };
-    $('.rf-reader').focus({preventScroll:true});
+    $('.rf-reader').focus({ preventScroll: true });
     return;
   }
   if (st.manga) {
@@ -3943,7 +4146,7 @@ async function viewReadfy() {
     return;
   }
 
-  const cont = Object.entries(mangaProgress()).map(([id, v]) => ({id, ...v})).filter(x => x.title).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
+  const cont = Object.entries(mangaProgress()).map(([id, v]) => ({ id, ...v })).filter(x => x.title).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 8);
   const shelf = st.q ? st.items : (st.all ? st.suggest : st.suggest.slice(0, 12));
   const more = !st.q && st.suggest.length < st.total;
   main.innerHTML = `<div class="rf">
@@ -4010,28 +4213,28 @@ function openManga(e) {
 
 // Tavsiye: önce ne izlemek istediğini seç (Film / Dizi / Anime); ruh halleri ve Reels buna göre süzülür.
 const MOOD_CATS = [['film', 'Film'], ['dizi', 'Dizi'], ['anime', 'Anime']];
-const CAT_QUERY = {film: {kind: 'movie', section: 'media'}, dizi: {kind: 'tv', section: 'media'}, anime: {kind: 'tv', section: 'anime'}};
+const CAT_QUERY = { film: { kind: 'movie', section: 'media' }, dizi: { kind: 'tv', section: 'media' }, anime: { kind: 'tv', section: 'anime' } };
 // Her ruh hali kategoriye göre birkaç türe bakar; her çekilişte biri rastgele seçilir.
 // TMDB'de dizi için gerilim / korku / romantik / tarih türü yok, o yüzden dizide yakın türler kullanılır.
 // g yoksa (Beni şaşırt, Yeni çıkanlar) o kategorinin bütün türlerinden biri seçilir.
 const MOODS = [
-  {id: 'tired', label: 'Çok yorgunum ama uykum yok', hint: 'Hafif, sıcak, kafa dağıtan.', sorts: ['popular', 'rating'], g: {film: ['animasyon', 'komedi', 'aile'], dizi: ['komedi', 'animasyon'], anime: ['gunluk-yasam', 'komedi']}},
-  {id: 'sharp', label: 'Zihnim açılsın, karmaşık bir şey', hint: 'Gizem, zeka, ters köşe.', sorts: ['rating', 'popular'], g: {film: ['gizem', 'bilim-kurgu', 'gerilim'], dizi: ['gizem', 'suc'], anime: ['psikolojik', 'gizem']}},
-  {id: 'rain', label: 'Yağmurlu ve melankolik', hint: 'Yavaş, duygusal.', sorts: ['rating', 'popular'], g: {film: ['dram', 'romantik'], dizi: ['dram'], anime: ['dram', 'gunluk-yasam']}},
-  {id: 'fire', label: 'Aksiyon istiyorum, şimdi', hint: 'Hızlı kesitler, bol patlama.', sorts: ['popular', 'season', 'rating'], g: {film: ['aksiyon', 'macera'], dizi: ['aksiyon'], anime: ['aksiyon', 'shounen']}},
-  {id: 'laugh', label: 'Gülmem lazım', hint: 'Kafa boşaltan komedi.', sorts: ['popular', 'rating', 'season'], g: {film: ['komedi'], dizi: ['komedi'], anime: ['komedi']}},
-  {id: 'scare', label: 'Biraz korkmak istiyorum', hint: 'Gerilim ve korku.', sorts: ['popular', 'rating', 'season'], g: {film: ['korku', 'gerilim'], dizi: ['gizem', 'suc'], anime: ['korku', 'dogaustu']}},
-  {id: 'space', label: 'Kafam başka dünyalarda', hint: 'Bilim kurgu ve fantastik.', sorts: ['rating', 'popular'], g: {film: ['bilim-kurgu', 'fantastik'], dizi: ['bilim-kurgu', 'fantastik'], anime: ['isekai', 'fantastik', 'mecha']}},
-  {id: 'cozy', label: 'Battaniye keyfi', hint: 'Sıcacık, herkesle izlenir.', sorts: ['rating', 'popular'], g: {film: ['aile', 'animasyon'], dizi: ['aile', 'animasyon'], anime: ['gunluk-yasam', 'komedi']}},
-  {id: 'love', label: 'Aşık oldum galiba', hint: 'Romantik ve tatlı.', sorts: ['popular', 'rating'], g: {film: ['romantik'], dizi: ['dram', 'komedi'], anime: ['romantik']}},
-  {id: 'trip', label: 'Bir maceraya atılmak istiyorum', hint: 'Yolculuk, keşif, hazine.', sorts: ['popular', 'rating'], g: {film: ['macera', 'fantastik'], dizi: ['aksiyon', 'fantastik'], anime: ['macera', 'shounen']}},
-  {id: 'crime', label: 'Suç ve sır dolu bir gece', hint: 'Soygun, dedektif, mafya.', sorts: ['rating', 'popular'], g: {film: ['suc', 'gerilim'], dizi: ['suc', 'gizem'], anime: ['gizem', 'psikolojik']}},
-  {id: 'real', label: 'Gerçek hikâyeler', hint: 'Belgesel, tarih, yaşanmış olaylar.', sorts: ['rating', 'popular'], g: {film: ['belgesel', 'tarih'], dizi: ['belgesel'], anime: ['spor', 'muzik']}},
-  {id: 'war', label: 'Tarih ve savaş', hint: 'Destan gibi.', sorts: ['rating', 'popular'], g: {film: ['savas', 'tarih', 'western'], dizi: ['savas', 'western'], anime: ['mecha']}},
-  {id: 'family', label: 'Ailecek izleyelim', hint: 'Her yaşa uygun.', sorts: ['popular', 'rating'], g: {film: ['aile', 'animasyon', 'macera'], dizi: ['aile', 'animasyon'], anime: ['macera', 'komedi']}},
-  {id: 'classic', label: 'Herkesin övdüğü klasikler', hint: 'Puanı en yüksekler.', sorts: ['rating'], g: {film: ['dram', 'suc', 'bilim-kurgu', 'gerilim'], dizi: ['dram', 'suc'], anime: ['seinen', 'psikolojik', 'dram']}},
-  {id: 'fresh', label: 'Yeni çıkanlardan bir şey', hint: 'Son aylarda çıkanlar.', sorts: ['season', 'new']},
-  {id: 'surprise', label: 'Beni şaşırt', hint: 'Tamamen rastgele.', sorts: ['popular', 'rating', 'season']},
+  { id: 'tired', label: 'Çok yorgunum ama uykum yok', hint: 'Hafif, sıcak, kafa dağıtan.', sorts: ['popular', 'rating'], g: { film: ['animasyon', 'komedi', 'aile'], dizi: ['komedi', 'animasyon'], anime: ['gunluk-yasam', 'komedi'] } },
+  { id: 'sharp', label: 'Zihnim açılsın, karmaşık bir şey', hint: 'Gizem, zeka, ters köşe.', sorts: ['rating', 'popular'], g: { film: ['gizem', 'bilim-kurgu', 'gerilim'], dizi: ['gizem', 'suc'], anime: ['psikolojik', 'gizem'] } },
+  { id: 'rain', label: 'Yağmurlu ve melankolik', hint: 'Yavaş, duygusal.', sorts: ['rating', 'popular'], g: { film: ['dram', 'romantik'], dizi: ['dram'], anime: ['dram', 'gunluk-yasam'] } },
+  { id: 'fire', label: 'Aksiyon istiyorum, şimdi', hint: 'Hızlı kesitler, bol patlama.', sorts: ['popular', 'season', 'rating'], g: { film: ['aksiyon', 'macera'], dizi: ['aksiyon'], anime: ['aksiyon', 'shounen'] } },
+  { id: 'laugh', label: 'Gülmem lazım', hint: 'Kafa boşaltan komedi.', sorts: ['popular', 'rating', 'season'], g: { film: ['komedi'], dizi: ['komedi'], anime: ['komedi'] } },
+  { id: 'scare', label: 'Biraz korkmak istiyorum', hint: 'Gerilim ve korku.', sorts: ['popular', 'rating', 'season'], g: { film: ['korku', 'gerilim'], dizi: ['gizem', 'suc'], anime: ['korku', 'dogaustu'] } },
+  { id: 'space', label: 'Kafam başka dünyalarda', hint: 'Bilim kurgu ve fantastik.', sorts: ['rating', 'popular'], g: { film: ['bilim-kurgu', 'fantastik'], dizi: ['bilim-kurgu', 'fantastik'], anime: ['isekai', 'fantastik', 'mecha'] } },
+  { id: 'cozy', label: 'Battaniye keyfi', hint: 'Sıcacık, herkesle izlenir.', sorts: ['rating', 'popular'], g: { film: ['aile', 'animasyon'], dizi: ['aile', 'animasyon'], anime: ['gunluk-yasam', 'komedi'] } },
+  { id: 'love', label: 'Aşık oldum galiba', hint: 'Romantik ve tatlı.', sorts: ['popular', 'rating'], g: { film: ['romantik'], dizi: ['dram', 'komedi'], anime: ['romantik'] } },
+  { id: 'trip', label: 'Bir maceraya atılmak istiyorum', hint: 'Yolculuk, keşif, hazine.', sorts: ['popular', 'rating'], g: { film: ['macera', 'fantastik'], dizi: ['aksiyon', 'fantastik'], anime: ['macera', 'shounen'] } },
+  { id: 'crime', label: 'Suç ve sır dolu bir gece', hint: 'Soygun, dedektif, mafya.', sorts: ['rating', 'popular'], g: { film: ['suc', 'gerilim'], dizi: ['suc', 'gizem'], anime: ['gizem', 'psikolojik'] } },
+  { id: 'real', label: 'Gerçek hikâyeler', hint: 'Belgesel, tarih, yaşanmış olaylar.', sorts: ['rating', 'popular'], g: { film: ['belgesel', 'tarih'], dizi: ['belgesel'], anime: ['spor', 'muzik'] } },
+  { id: 'war', label: 'Tarih ve savaş', hint: 'Destan gibi.', sorts: ['rating', 'popular'], g: { film: ['savas', 'tarih', 'western'], dizi: ['savas', 'western'], anime: ['mecha'] } },
+  { id: 'family', label: 'Ailecek izleyelim', hint: 'Her yaşa uygun.', sorts: ['popular', 'rating'], g: { film: ['aile', 'animasyon', 'macera'], dizi: ['aile', 'animasyon'], anime: ['macera', 'komedi'] } },
+  { id: 'classic', label: 'Herkesin övdüğü klasikler', hint: 'Puanı en yüksekler.', sorts: ['rating'], g: { film: ['dram', 'suc', 'bilim-kurgu', 'gerilim'], dizi: ['dram', 'suc'], anime: ['seinen', 'psikolojik', 'dram'] } },
+  { id: 'fresh', label: 'Yeni çıkanlardan bir şey', hint: 'Son aylarda çıkanlar.', sorts: ['season', 'new'] },
+  { id: 'surprise', label: 'Beni şaşırt', hint: 'Tamamen rastgele.', sorts: ['popular', 'rating', 'season'] },
 ];
 const CAT_GENRES = {
   film: ['aksiyon', 'macera', 'komedi', 'dram', 'suc', 'gerilim', 'gizem', 'bilim-kurgu', 'fantastik', 'korku', 'romantik', 'animasyon', 'belgesel', 'aile', 'savas', 'tarih', 'western'],
@@ -4040,7 +4243,7 @@ const CAT_GENRES = {
 };
 const pickOne = list => list[Math.floor(Math.random() * list.length)];
 const savedCat = store.get('moodCat', 'film');
-let moodState = {pick: null, more: [], spec: null, spinning: false, cat: CAT_QUERY[savedCat] ? savedCat : 'film', seen: []};
+let moodState = { pick: null, more: [], spec: null, spinning: false, cat: CAT_QUERY[savedCat] ? savedCat : 'film', seen: [] };
 
 // Bir çekiliş: rastgele tür + sıralama + iki farklı sayfa; son gösterilenler tekrar gelmez.
 async function drawMood(spec, cat) {
@@ -4049,7 +4252,7 @@ async function drawMood(spec, cat) {
   const sort = pickOne(spec.sorts);
   const maxPage = sort === 'rating' ? 4 : sort === 'season' || sort === 'new' ? 3 : 6;
   const pages = [...new Set([1 + Math.floor(Math.random() * maxPage), 1 + Math.floor(Math.random() * maxPage)])];
-  const lists = await Promise.all(pages.map(page => api(`/api/browse?${new URLSearchParams({kind: q.kind, genre: spec.id === 'fresh' ? '' : genre, sort, page: String(page), section: q.section})}`).catch(() => ({items: []}))));
+  const lists = await Promise.all(pages.map(page => api(`/api/browse?${new URLSearchParams({ kind: q.kind, genre: spec.id === 'fresh' ? '' : genre, sort, page: String(page), section: q.section })}`).catch(() => ({ items: [] }))));
   const seen = new Set(moodState.seen);
   const all = [], have = new Set();
   for (const a of lists.flatMap(d => d.items || [])) {
@@ -4059,7 +4262,7 @@ async function drawMood(spec, cat) {
   }
   const fresh = all.filter(a => !seen.has(keyOf(a)));
   const pool = shuffled(fresh.length >= 4 ? fresh : all);
-  return {pick: pool[0] || null, more: pool.slice(1, 13)};
+  return { pick: pool[0] || null, more: pool.slice(1, 13) };
 }
 async function viewTavsiye() {
   document.title = 'TavsiyerVerKnk — LOVELL';
@@ -4078,7 +4281,7 @@ async function viewTavsiye() {
   if (reelState.visit !== routeId) { reelState.visit = routeId; reelState.order = {}; }
   paintReels();
   if (!reelState.pools[cat]) loadReelPool(cat).then(() => { if (document.documentElement.dataset.app === 'tavsiye' && moodState.cat === cat) paintReels(); });
-  if (/[?&]reels=1/.test(location.hash) && !moodState.pick && !moodState.spinning) requestAnimationFrame(() => $('#reels')?.scrollIntoView({block: 'start', behavior: reduceMotion ? 'auto' : 'smooth'}));
+  if (/[?&]reels=1/.test(location.hash) && !moodState.pick && !moodState.spinning) requestAnimationFrame(() => $('#reels')?.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
   $$('[data-cat]').forEach(b => b.onclick = () => {
     if (b.dataset.cat === moodState.cat || moodState.spinning) return;
     moodState.cat = b.dataset.cat;
@@ -4102,7 +4305,7 @@ async function viewTavsiye() {
     moodState.spinning = false;
     if (document.documentElement.dataset.app === 'tavsiye') {
       viewTavsiye();
-      $('.mood-reveal')?.scrollIntoView({block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth'});
+      $('.mood-reveal')?.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
     }
   };
   $$('[data-mood]').forEach(b => b.onclick = () => spin(MOODS.find(m => m.id === b.dataset.mood)));
@@ -4111,7 +4314,7 @@ async function viewTavsiye() {
 
 // ---- Reels: Instagram reel'leri (data/reels.js, her biri bir başlığa bağlı) + dikey fragman akışı ----
 // order: bu ziyarette karıştırılmış sıra (sayfaya her girişte yeniden karışır, sayfa içindeyken sabit kalır).
-let reelState = {pools: {}, loading: {}, error: {}, order: {}, visit: 0};
+let reelState = { pools: {}, loading: {}, error: {}, order: {}, visit: 0 };
 const igCode = url => String(url || '').match(/instagram\.com\/(?:reel|reels|p)\/([A-Za-z0-9_-]{5,40})/)?.[1] || '';
 const tmdbPoster = p => p ? `/api/img?p=${encodeURIComponent(`/t/p/w342${p}`)}` : '';
 async function loadReelPool(cat) {
@@ -4140,11 +4343,11 @@ function reelSlides(cat = moodState.cat) {
   if (!o.ig) {
     o.ig = shuffled(instagramReels.filter(r => igCode(r.url) && r.kind && r.id && (cat === 'film' ? r.kind === 'movie' : cat === 'dizi' ? r.kind === 'tv' : r.anime === true))).map(r => ({
       type: 'ig', code: igCode(r.url), title: r.title || 'Instagram reel', account: r.account || '',
-      a: {kind: r.kind, id: r.id, title: r.title, year: r.year, poster: tmdbPoster(r.poster), genres: r.genres || [], section: r.anime ? 'anime' : 'media'},
+      a: { kind: r.kind, id: r.id, title: r.title, year: r.year, poster: tmdbPoster(r.poster), genres: r.genres || [], section: r.anime ? 'anime' : 'media' },
     }));
   }
   const pool = reelState.pools[cat];
-  if (pool && !o.tr) o.tr = shuffled(pool).slice(0, 24).map(a => ({type: 'trailer', a, title: a.title}));
+  if (pool && !o.tr) o.tr = shuffled(pool).slice(0, 24).map(a => ({ type: 'trailer', a, title: a.title }));
   const ig = o.ig, tr = o.tr || [], out = [];
   for (let i = 0, j = 0; i < ig.length || j < tr.length;) {
     for (let k = 0; k < 2 && i < ig.length; k++) out.push(ig[i++]);
@@ -4160,18 +4363,18 @@ function paintReels() {
   const pending = reelState.loading[cat] || !reelState.pools[cat];
   const tile = (s, i) => `<button class="reel-tile${s.type === 'ig' ? ' reel-ig' : ''}" type="button" data-reel="${i}">${s.a.poster ? `<img src="${esc(s.a.poster)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}<span class="reel-badge">${s.type === 'ig' ? 'Instagram' : 'Fragman'}</span><span class="reel-tile-body"><b>${esc(s.a.title)}</b><small>${esc(s.type === 'ig' ? `@${s.account}` : [s.a.year, kindLabel(s.a)].filter(Boolean).join(' · '))}</small></span><span class="reel-tile-play">${PLAY}</span></button>`;
   const body = slides.length
-    ? `<div class="reel-tiles">${slides.map(tile).join('')}${pending ? Array.from({length: 3}, () => '<span class="skeleton reel-sk"></span>').join('') : ''}</div>`
-    : pending ? `<div class="reel-tiles">${Array.from({length: 6}, () => '<span class="skeleton reel-sk"></span>').join('')}</div>`
-    : `<p class="muted">${esc(reelState.error[cat] || 'Şu an gösterilecek reel yok.')}</p>`;
-  const label = {film: 'filmler', dizi: 'diziler', anime: 'animeler'}[cat];
+    ? `<div class="reel-tiles">${slides.map(tile).join('')}${pending ? Array.from({ length: 3 }, () => '<span class="skeleton reel-sk"></span>').join('') : ''}</div>`
+    : pending ? `<div class="reel-tiles">${Array.from({ length: 6 }, () => '<span class="skeleton reel-sk"></span>').join('')}</div>`
+      : `<p class="muted">${esc(reelState.error[cat] || 'Şu an gösterilecek reel yok.')}</p>`;
+  const label = { film: 'filmler', dizi: 'diziler', anime: 'animeler' }[cat];
   box.innerHTML = `<div class="shelf-head"><h2 id="reels-h">Reels</h2><span class="muted reels-sub">Kısa videolarla ${label}: Instagram önerileri ve fragmanlar. Beğendiğini hemen aç.</span></div>${body}`;
   $$('[data-reel]', box).forEach(b => {
     b.onclick = () => openReels(Number(b.dataset.reel));
     // Fareyle üstüne gelince / dokunur dokunmaz fragman bilgisini önceden al: tıklayınca beklemesin.
-    const warm = () => { const s = reelSlides(cat)[Number(b.dataset.reel)]; if (s?.type === 'trailer') api(`/api/trailer/${s.a.kind}/${s.a.id}`, 15000, {quiet: true}).catch(() => {}); };
-    b.addEventListener('pointerenter', warm, {once: true});
-    b.addEventListener('pointerdown', warm, {once: true});
-    b.addEventListener('focus', warm, {once: true});
+    const warm = () => { const s = reelSlides(cat)[Number(b.dataset.reel)]; if (s?.type === 'trailer') api(`/api/trailer/${s.a.kind}/${s.a.id}`, 15000, { quiet: true }).catch(() => { }); };
+    b.addEventListener('pointerenter', warm, { once: true });
+    b.addEventListener('pointerdown', warm, { once: true });
+    b.addEventListener('focus', warm, { once: true });
   });
   warmReelHosts();
   imgFallback(box);
@@ -4203,9 +4406,9 @@ function openReels(start = 0) {
   }
   dlg.innerHTML = `<button class="reels-close" type="button" aria-label="Kapat"><svg class="ln" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
     <div class="reels-feed">${slides.map((s, i) => {
-      const a = s.a;
-      const meta = [a.year, kindLabel(a), (a.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
-      return `<section class="reel${s.type === 'ig' ? ' reel-ig-slide' : ''}" data-i="${i}">
+    const a = s.a;
+    const meta = [a.year, kindLabel(a), (a.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+    return `<section class="reel${s.type === 'ig' ? ' reel-ig-slide' : ''}" data-i="${i}">
         ${a.backdrop || a.poster ? `<img class="reel-bg" data-src="${esc(a.backdrop || a.poster)}" alt="" decoding="async">` : '<span class="reel-bg"></span>'}
         <div class="reel-frame${s.type === 'ig' ? ' is-ig' : ''}" data-frame></div>
         <div class="reel-info">
@@ -4216,7 +4419,7 @@ function openReels(start = 0) {
           <div class="actions"><a class="btn btn-play btn-sm" href="${watchHref(a)}">${PLAY}${isMovie(a) ? 'Filmi izle' : 'Diziyi izle'}</a><button class="btn btn-ghost btn-sm" type="button" data-reel-list="${i}">${inList(a) ? CHECK + 'Listende' : PLUS + 'Listem'}</button></div>
         </div>
       </section>`;
-    }).join('')}</div>
+  }).join('')}</div>
     <div class="reels-nav"><button type="button" data-step="-1" aria-label="Önceki reel"><svg class="ln" viewBox="0 0 16 16"><path d="M3 10l5-5 5 5"/></svg></button><button type="button" data-step="1" aria-label="Sonraki reel"><svg class="ln" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button></div>`;
   const feed = $('.reels-feed', dlg);
   const els = $$('.reel', dlg);
@@ -4229,7 +4432,7 @@ function openReels(start = 0) {
     }
     frame.innerHTML = loading('Fragman aranıyor');
     let d = null;
-    try { d = await api(`/api/trailer/${s.a.kind}/${s.a.id}`, 15000, {quiet: true}); } catch {}
+    try { d = await api(`/api/trailer/${s.a.kind}/${s.a.id}`, 15000, { quiet: true }); } catch { }
     if (active !== i || !dlg.open) return;
     const key = d?.trailer?.site === 'youtube' ? d.trailer.key : '';
     frame.innerHTML = key
@@ -4237,7 +4440,7 @@ function openReels(start = 0) {
       : '<p class="reel-none">Bu başlığın fragmanı yok. Kaydırmaya devam et.</p>';
     // Sonraki fragmanın bilgisini önceden al (önbelleğe düşer).
     const next = slides[i + 1];
-    if (next?.type === 'trailer') api(`/api/trailer/${next.a.kind}/${next.a.id}`, 15000, {quiet: true}).catch(() => {});
+    if (next?.type === 'trailer') api(`/api/trailer/${next.a.kind}/${next.a.id}`, 15000, { quiet: true }).catch(() => { });
   };
   // Arka plan görseli yalnızca görünen ve sıradaki reel için yüklenir (açılış hızlı olsun diye).
   const showBg = k => { const img = els[k] && $('img.reel-bg', els[k]); if (img && !img.src && img.dataset.src) img.src = img.dataset.src; };
@@ -4252,21 +4455,23 @@ function openReels(start = 0) {
     if (next > 0 && !$('[data-frame]', els[next]).innerHTML) mount(next);
   };
   // Görünen reel hem IntersectionObserver ile hem de kaydırma bitince konumdan bulunur.
-  const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) activate(Number(e.target.dataset.i)); }), {root: feed, threshold: 0.6});
+  const io = new IntersectionObserver(entries => entries.forEach(e => { if (e.isIntersecting) activate(Number(e.target.dataset.i)); }), { root: feed, threshold: 0.6 });
   els.forEach(el => io.observe(el));
   let scrollT = 0;
   const onScroll = () => { clearTimeout(scrollT); scrollT = setTimeout(() => activate(Math.round(feed.scrollTop / Math.max(1, feed.clientHeight))), 140); };
-  feed.addEventListener('scroll', onScroll, {passive: true});
-  const session = {stop() {
-    io.disconnect();
-    clearTimeout(scrollT);
-    feed.removeEventListener('scroll', onScroll);
-    els.forEach(el => { const f = $('[data-frame]', el); if (f) f.innerHTML = ''; });
-  }};
+  feed.addEventListener('scroll', onScroll, { passive: true });
+  const session = {
+    stop() {
+      io.disconnect();
+      clearTimeout(scrollT);
+      feed.removeEventListener('scroll', onScroll);
+      els.forEach(el => { const f = $('[data-frame]', el); if (f) f.innerHTML = ''; });
+    }
+  };
   reelSession = session;
   const go = i => {
     i = Math.max(0, Math.min(els.length - 1, i));
-    feed.scrollTo({top: i * feed.clientHeight, behavior: reduceMotion ? 'auto' : 'smooth'});
+    feed.scrollTo({ top: i * feed.clientHeight, behavior: reduceMotion ? 'auto' : 'smooth' });
     activate(i);
   };
   const shut = () => { session.stop(); if (dlg.open) dlg.close(); };
@@ -4298,7 +4503,7 @@ function openReels(start = 0) {
 
 // ---- 404 ----
 function viewNotFound() {
-  main.innerHTML = `<div class="page">${emptyState({icon: 'lost', title: 'Bu sayfa bulunamadı', text: 'Adres değişmiş ya da yanlış yazılmış olabilir. Ana sayfaya dönebilir ya da aradığını arayabilirsin.', actions: '<a class="btn btn-play" href="#/">Araç kutusuna dön</a><a class="btn btn-ghost" href="#/watch">İzlemeye geç</a>', cls: 'state-404'})}</div>`;
+  main.innerHTML = `<div class="page">${emptyState({ icon: 'lost', title: 'Bu sayfa bulunamadı', text: 'Adres değişmiş ya da yanlış yazılmış olabilir. Ana sayfaya dönebilir ya da aradığını arayabilirsin.', actions: '<a class="btn btn-play" href="#/">Araç kutusuna dön</a><a class="btn btn-ghost" href="#/watch">İzlemeye geç</a>', cls: 'state-404' })}</div>`;
 }
 
 // ---- Kaydırma: bölümler görünür olunca belirir (üst çubuğun koyulaşması aşağıdaki topBar dinleyicisinde) ----
@@ -4309,7 +4514,7 @@ function viewNotFound() {
       if (!e.isIntersecting) return;
       e.target.classList.add('in');
       io.unobserve(e.target);
-    }), {rootMargin: '0px 0px -6% 0px', threshold: 0});   // 0: çok uzun bölümler (Canlı TV kanal listesi) de belirir
+    }), { rootMargin: '0px 0px -6% 0px', threshold: 0 });   // 0: çok uzun bölümler (Canlı TV kanal listesi) de belirir
     // Sayfa değişince yeni bölümleri bul. MutationObserver ekranı çizmeden önce çalışır, böylece
     // zaten görünen bölümler bir an görünüp sonra kaybolmaz.
     const SECTIONS = '.page > *:not(.reveal), .mood > *:not(.reveal):not(.hub-hero)';
@@ -4326,8 +4531,65 @@ function viewNotFound() {
         io.observe(el);
       });
     };
-    new MutationObserver(scan).observe(main, {childList: true, subtree: true});
+    new MutationObserver(scan).observe(main, { childList: true, subtree: true });
   }
+}
+
+// ---- Kaydırma ilerleme çubuğu: CSS kaydırma zaman çizelgesi olmayan tarayıcılarda (Firefox) JS ile ----
+{
+  const bar = document.querySelector('.scroll-progress');
+  if (bar && !CSS.supports?.('animation-timeline: scroll()')) {
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      const max = document.documentElement.scrollHeight - innerHeight;
+      bar.style.setProperty('--sp', max > 0 ? Math.min(1, scrollY / max).toFixed(4) : '0');
+    };
+    const ask = () => { frame ||= requestAnimationFrame(paint); };
+    addEventListener('scroll', ask, { passive: true });
+    addEventListener('resize', ask, { passive: true });
+    addEventListener('hashchange', ask);
+  }
+}
+
+// ---- Poster eğimi: imleç posterin neresindeyse o yöne hafifçe döner, üstünden ışık süzülür ----
+// Yalnızca fareyle (dokunmatikte kaydırmayı bozmasın) ve "hareketi azalt" kapalıyken. `transform` hover'daki
+// yükselmeye ait olduğu için eğim çakışmayan `rotate` özelliğiyle verilir (CSS: .is-tilt).
+if (!reduceMotion && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const SEL = '.card .card-img, .rank .card-img, .land .land-img';
+  const MAX = 9;   // derece
+  let el = null, frame = 0, px = 0, py = 0;
+  const reset = node => {
+    node.classList.remove('is-tilt');
+    for (const k of ['--tx', '--ty', '--ax', '--ay', '--ang']) node.style.removeProperty(k);
+  };
+  const paint = () => {
+    frame = 0;
+    if (!el?.isConnected) { el = null; return; }
+    const r = el.getBoundingClientRect();
+    const x = Math.max(-.5, Math.min(.5, (px - r.left) / r.width - .5));
+    const y = Math.max(-.5, Math.min(.5, (py - r.top) / r.height - .5));
+    const mag = Math.min(1, Math.hypot(x, y) * 2);
+    el.style.setProperty('--tx', x.toFixed(3));
+    el.style.setProperty('--ty', y.toFixed(3));
+    // Eksen (−y, x): üst kenara gelince üst geriye, sağa gelince sağ geriye yatar.
+    el.style.setProperty('--ax', mag > .02 ? (-y).toFixed(3) : '0');
+    el.style.setProperty('--ay', mag > .02 ? x.toFixed(3) : '1');
+    el.style.setProperty('--ang', `${(mag > .02 ? mag * MAX : 0).toFixed(2)}deg`);
+    el.classList.add('is-tilt');
+  };
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const hit = e.target.closest?.(SEL) || null;
+    if (hit !== el) { if (el) reset(el); el = hit; }
+    if (!el) return;
+    px = e.clientX; py = e.clientY;
+    frame ||= requestAnimationFrame(paint);
+  }, { passive: true });
+  const leave = () => { if (el) reset(el); el = null; };
+  document.documentElement.addEventListener('mouseleave', leave);
+  addEventListener('blur', leave);
+  addEventListener('scroll', leave, { passive: true });
 }
 
 // ---- Bağlantı durumu ----
@@ -4342,7 +4604,7 @@ document.addEventListener('click', e => {
     e.preventDefault();
     if (t.dataset.footTab === section && !/^#\/canli/.test(location.hash)) location.hash = '#/watch';
     else { $(`.tab-btn[data-tab="${t.dataset.footTab}"]`)?.click(); setTimeout(() => { if (!/^#\/watch(\?|$)/.test(location.hash) && !/^#\/?$/.test(location.hash)) location.hash = '#/watch'; }, 50); }
-    scrollTo({top: 0, behavior: reduceMotion ? 'auto' : 'smooth'});
+    scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   } else if (t.hasAttribute('data-open-settings')) openSettings();
   else openShortcuts();
 });
@@ -4370,13 +4632,14 @@ async function route() {
   if (app !== 'speedfy') stopSpeed();
   const navPart = part === 'watch' ? 'home' : part;
   $$('[data-nav], [data-side-nav]').forEach(a => a.toggleAttribute('aria-current', (a.dataset.nav || a.dataset.sideNav) === navPart));
-  document.title = app === 'hub' || app === 'watch' ? 'LOVELL' : `${({lovellify: 'Lovellify', speedfy: 'Speedfy', readfy: 'Readfy', tavsiye: 'TavsiyerVerKnk'})[app] || 'LOVELL'} — LOVELL`;
+  document.title = app === 'hub' || app === 'watch' ? 'LOVELL' : `${({ lovellify: 'Lovellify', speedfy: 'Speedfy', readfy: 'Readfy', tavsiye: 'TavsiyerVerKnk' })[app] || 'LOVELL'} — LOVELL`;
   window.scrollTo(0, 0);
   // Canlı TV kendi temasıyla açılır; diğer sayfalarda seçili bölümün temasına dönülür.
   const live = part === 'canli';
+  const adult = part === '18';
   if (app === 'watch') {
-    document.documentElement.dataset.section = live ? 'livetv' : section;
-    syncTabs(live ? 'livetv' : section);
+    document.documentElement.dataset.section = live ? 'livetv' : adult ? 'adult' : section;
+    syncTabs(live ? 'livetv' : adult ? 'adult' : section);
     syncBottomNav(navPart);
     $('#search-label').textContent = live ? 'Kanal ara' : S().search;
   }
@@ -4392,6 +4655,10 @@ async function route() {
   else if (part === 'tavsiye') viewTavsiye();
   else if (part === 'okey') await openOkey(params);
   else if (part === 'watch') await viewHome(v);
+  else if (part === '18') {
+    if (parts[1] === 'video' && parts[2]) await viewAdultVideo(v, parts[2]);
+    else await viewAdult(v);
+  }
   else if (part === 'izle' && /^(tv|movie|al)$/.test(parts[1]) && /^\d+$/.test(parts[2])) await viewWatch(v, parts[1], parts[2], params);
   else if (live) await viewLiveTV(v);
   else if (part === 'kesfet') await viewBrowse(v, 'tv', params);
@@ -4401,8 +4668,8 @@ async function route() {
   else if (part === 'bilgisayarim') location.replace('#/watch');
   else viewNotFound();
   if (v === routeId) {
-    if (part === 'speedfy') $('#sf-input')?.focus({preventScroll: true});
-    else main.focus({preventScroll: true});
+    if (part === 'speedfy') $('#sf-input')?.focus({ preventScroll: true });
+    else main.focus({ preventScroll: true });
     pageEnter();
   }
 }
@@ -4418,13 +4685,15 @@ $$('.tab-btn').forEach(b => b.addEventListener('click', async ev => {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
   const part = path.split('/').filter(Boolean)[0] || 'home';
   if (tab === 'livetv') { if (part !== 'canli') withTransition(ev, () => { location.hash = '#/canli'; }); return; }
-  if (tab === section && part !== 'canli') return;
+  // +18 ayrı bir sayfadır (bölüm temasına bağlı değil); sekme yalnız oraya götürür.
+  if (tab === 'adult') { if (part !== '18') withTransition(ev, () => { location.hash = '#/18'; }); return; }
+  if (tab === section && part !== 'canli' && part !== '18') return;
   await withTransition(ev, async () => {
     setSection(tab);
     if ($('#search-dialog').open) { si.dispatchEvent(new Event('input')); }
     await loadGenres();
-    // İzleme / Canlı TV sayfasından ya da bölüme özgü bir filtreden ayrılıp yeni bölüme git.
-    if (part === 'izle' || part === 'canli' || part === 'home' || part === 'lovellify') location.hash = '#/watch';
+    // İzleme / Canlı TV / +18 sayfasından ya da bölüme özgü bir filtreden ayrılıp yeni bölüme git.
+    if (part === 'izle' || part === 'canli' || part === '18' || part === 'home' || part === 'lovellify') location.hash = '#/watch';
     else if (query && /tur=/.test(query)) location.hash = `#/${part}`;
     else await route();
   });
@@ -4432,7 +4701,7 @@ $$('.tab-btn').forEach(b => b.addEventListener('click', async ev => {
 // Film & Dizi bölümünde üst çubuk vitrinin üstünde şeffaf durur, kaydırınca koyulaşır.
 const topBar = $('.top');
 const onScroll = () => topBar.classList.toggle('scrolled', scrollY > 24);
-addEventListener('scroll', onScroll, {passive: true});
+addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 let booted = false;
 function startApp() {
@@ -4442,7 +4711,7 @@ function startApp() {
   setSection(section);
   Promise.all([
     loadGenres(),
-    api('/api/status').then(s => { CLOUD = s.mode === 'cloud'; SUBS_ON = !!s.subs; document.documentElement.dataset.mode = CLOUD ? 'cloud' : 'local'; }).catch(() => {}),
+    api('/api/status').then(s => { CLOUD = s.mode === 'cloud'; SUBS_ON = !!s.subs; document.documentElement.dataset.mode = CLOUD ? 'cloud' : 'local'; }).catch(() => { }),
   ]).finally(route);
 }
 async function enterWithKey(raw) {
@@ -4499,5 +4768,5 @@ $('#entry-form')?.addEventListener('submit', e => {
 })();
 addEventListener('pagehide', () => {
   if (!profileKey || !store.get('syncDirty', false)) return;
-  fetch('/api/profile', {method: 'PUT', keepalive: true, headers: {'content-type': 'application/json', 'x-lovell-key': profileKey}, body: JSON.stringify({base: syncBase, name: profile?.name, color: profile?.color, avatar: profile?.avatar ?? '', list: myList, progress, recent})}).catch(() => {});
+  fetch('/api/profile', { method: 'PUT', keepalive: true, headers: { 'content-type': 'application/json', 'x-lovell-key': profileKey }, body: JSON.stringify({ base: syncBase, name: profile?.name, color: profile?.color, avatar: profile?.avatar ?? '', list: myList, progress, recent }) }).catch(() => { });
 });

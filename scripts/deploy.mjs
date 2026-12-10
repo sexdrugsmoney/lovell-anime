@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {ROOT} from '../lib/env.js';
+import {buildDist} from './build-dist.mjs';
 
 const WRANGLER = ['--yes', 'wrangler@4'];
 const run = (args, capture = false) => {
@@ -17,21 +18,7 @@ const step = t => console.log(`\n\x1b[1m→ ${t}\x1b[0m`);
 
 // 1) dist/
 step('Site dosyaları hazırlanıyor');
-const dist = path.join(ROOT, 'dist');
-fs.rmSync(dist, {recursive: true, force: true});
-const copy = rel => {
-  const from = path.join(ROOT, rel), to = path.join(dist, rel);
-  fs.mkdirSync(path.dirname(to), {recursive: true});
-  fs.cpSync(from, to, {recursive: true});
-};
-['index.html', 'src'].forEach(copy);
-const pubFrom = path.join(ROOT, 'public'), pubTo = path.join(dist, 'public');
-fs.mkdirSync(pubTo, {recursive: true});
-for (const name of fs.readdirSync(pubFrom)) {
-  if (name === 'posters') continue;
-  fs.cpSync(path.join(pubFrom, name), path.join(pubTo, name), {recursive: true});
-}
-console.log('  dist/ hazır');
+await buildDist({skipPosters: true});
 
 // 2) Giriş
 step('Cloudflare hesabı kontrol ediliyor');

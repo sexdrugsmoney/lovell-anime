@@ -3,14 +3,16 @@
 // TMDB ve görseller Cloudflare üzerinden çekildiği için ziyaretçinin DNS'i önemli değildir.
 import {configure, browse, search, home, detail, trailer, episodes, airingWeek, GENRES, genresFor, dataErrors} from '../lib/catalog-core.js';
 import offlineEpisodes from '../src/data/offline-episodes.js';
-import {buildEmbeds, isTurkishSource, isTurkishEmbed, fetchRemoteSources, normalizeSources, fetchTrArchive, fetchTurkishSubs, fetchDubSources, fetchDizi78Embed, fetchHdFilmizleEmbed, fetchZenkaiiReanime, fetchAnimecixEmbed} from '../lib/providers.js';
+import {buildEmbeds, isTurkishSource, isTurkishEmbed, fetchRemoteSources, normalizeSources, fetchTrArchive, fetchTurkishSubs, fetchDubSources, fetchDizi78Embed, fetchHdFilmizleEmbed, fetchZenkaiiReanime, fetchAnimecixEmbed, fetchTurkanimeEmbed, fetchAnimelerEmbed, fetchDizifonEmbed} from '../lib/providers.js';
 import {handleHlsProxy, isHlsProxyPath} from '../lib/hls-proxy.js';
+import {proxyPath} from '../lib/hls-proxy.js';
 import {kvProfileStore, profileRequest, requestKey, profileOpen, passCookie, clearPassCookie, normalizeKey, hashKey} from '../lib/profiles.js';
 import {adminConfig, adminRequest} from '../lib/admin.js';
 import {lookupMusic} from '../lib/music.js';
 import {searchManga, popularManga, mangaDetail, mangaChapters, chapterPages} from '../lib/readfy.js';
 import {submitSpeed, listSpeedBoard} from '../lib/speed.js';
 import {kvCommentStore, listComments, postComment, deleteComment} from '../lib/comments.js';
+import {searchAdult, adultEmbed, fetchXvideosStream, fetchDoedaStream} from '../lib/adult.js';
 import trArchiveIndex from '../src/data/tr-archive-index.js';
 
 const ALLOWED_IMG_HOSTS = new Set(['s4.anilist.co', 's3.anilist.co', 'img.anili.st']);
@@ -348,14 +350,14 @@ async function api(url, env) {
       const hint = info ? {title: info.title, original: info.original, year: info.year, imdb: info.imdb} : null;
       const trEmbed = hint && (!/^\d{4,5}$/.test(q.get('budget') || '') || Number(q.get('budget')) >= 7000);
       const arcAl = kind === 'al' ? Number(id) : alId;
-      const [remote, diziEmbeds, filmizleEmbeds, reanimeEmbeds, cixEmbeds] = await Promise.all([
+      const [remote, diziEmbeds, filmizleEmbeds, reanimeEmbeds, cixEmbeds, turkanimeEmbeds, animelerEmbeds, dizifonEmbeds] = await Promise.all([
         fetchRemoteSources({kind, id, alId, season, episode, hint}, {
         anthologyUrl: env.ANTHOLOGY_SCRAPER_URL,
         vidrockUrl: env.VIDROCK_RESOLVER_URL,
         cineproUrl: env.CINEPRO_URL,
         deadline: /^\d{4,5}$/.test(q.get('budget') || '') ? Math.min(20000, Math.max(2500, Number(q.get('budget')))) : 14000,
         extra: [
-          ...(hint ? [{id: 'dublaj', run: () => fetchDubSources({kind, id, imdb: hint.imdb, titles: [info.original, info.title], year: info.year, season, episode, origin: url.origin, secret: proxySecret(env)})}] : []),
+          ...((hint || arcAl) ? [{id: 'dublaj', run: () => fetchDubSources({kind, id, alId: arcAl, animeEpisode, imdb: hint?.imdb, titles: [info?.original, info?.title].filter(Boolean), year: info?.year, season, episode, origin: url.origin, secret: proxySecret(env)})}] : []),
         ],
       }),
         trEmbed ? fetchDizi78Embed({kind, titles: [info.title, info.original], year: info.year, season, episode, timeout: 9000}).catch(() => []) : [],
@@ -369,21 +371,52 @@ async function api(url, env) {
           episode: animeEpisode || episode,
           timeout: 8000,
         }).catch(() => []) : [],
+        (arcAl || malId) ? fetchTurkanimeEmbed({alId: arcAl, malId, titles: [hint?.title, hint?.original].filter(Boolean), episode: animeEpisode || episode, timeout: 8000}).catch(() => []) : [],
+        arcAl ? fetchAnimelerEmbed({alId: arcAl, titles: [hint?.title, hint?.original].filter(Boolean), episode: animeEpisode || episode, timeout: 8000}).catch(() => []) : [],
+        trEmbed && kind === 'tv' ? fetchDizifonEmbed({kind, titles: [info.title, info.original], season, episode, timeout: 9000}).catch(() => []) : [],
       ]);
       out.sources = [...(out.sources || []), ...remote.sources];
-      const extraEmbeds = [...diziEmbeds, ...filmizleEmbeds, ...reanimeEmbeds];
-      if (cixEmbeds.length || extraEmbeds.length) out.embeds = [...cixEmbeds, ...(out.embeds || []), ...extraEmbeds];
+      const extraEmbeds = [...diziEmbeds, ...filmizleEmbeds, ...reanimeEmbeds, ...dizifonEmbeds];
+      if (cixEmbeds.length || turkanimeEmbeds.length || animelerEmbeds.length || extraEmbeds.length) out.embeds = [...cixEmbeds, ...turkanimeEmbeds, ...animelerEmbeds, ...(out.embeds || []), ...extraEmbeds];
+      // Dublaj yolu hem akış hem embed döndürebilir (ör. DiziDAD yalnız çerçeve verir); embed'ler üste eklenir.
+      const dubEmbeds = (remote.sources || []).filter(s => s.kind === 'embed');
+      out.embeds = [...dubEmbeds, ...(out.embeds || [])];
       out.report = remote.report;
       out.timedOut = remote.timedOut;
     }
     // Yalnızca Türkçe dublaj ya da Türkçe altyazılı kaynaklar gönderilir.
-    if (out.sources) out.sources = out.sources.filter(s => s.origin === 'local' || s.origin === 'manifest' || isTurkishSource(s));
+    // Embed kayıtları oynatıcıya değil çerçeveye gider; listede kalmazlar.
+    if (out.sources) out.sources = out.sources.filter(s => s.kind !== 'embed' && (s.origin === 'local' || s.origin === 'manifest' || isTurkishSource(s)));
     if (out.embeds) out.embeds = out.embeds.filter(isTurkishEmbed);
     out.vidrift = null;
     return json(out);
   }
   m = path.match(/^\/api\/subs\/(tv|movie)\/(\d{1,9})$/);
   if (m) return json({subtitles: await fetchTurkishSubs({kind: m[1], id: m[2], season: int(q.get('s')), episode: int(q.get('e')), key: env.WYZIE_API_KEY})}, 200, 3600);
+  // +18 arama: kaynak sitelerin kendi arama uçları; TMDB gerekmez. Sonuçlar gömülebilir iframe adresleridir.
+  if (path === '/api/adult/search') {
+    const qq = String(q.get('q') || '').trim();
+    if (!qq) return json({site: 'adult', items: []});
+    const sites = String(q.get('sites') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
+    const items = await searchAdult(qq, {sites, page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => []);
+    return json({site: 'adult', query: qq, items}, 200, 600);
+  }
+  // Tek video kaydı (paylaşılan bağlantıyla açılan oynatıcı): doğrudan akış da varsa 'sources' alanında döner.
+  m = path.match(/^\/api\/adult\/video\/([a-z0-9-]+)$/);
+  if (m) {
+    const [siteId, ...rest] = m[1].split('-');
+    const vid = rest.join('-');
+    const embed = adultEmbed({site: siteId, id: vid});
+    if (!embed) return json({error: 'Video bulunamadı'}, 404);
+      let streams = siteId === 'xvideos' ? await fetchXvideosStream({id: vid}).catch(() => []) : [];
+      if (siteId === 'doeda') {
+        // Doeda akışı referer ister: imzalı geçitten geçirilir, oynatıcı doğrudan oynatır.
+        const secret = proxySecret(env);
+        const raw = await fetchDoedaStream({slug: vid}).catch(() => []);
+        streams = secret ? await Promise.all(raw.map(async s => ({...s, url: url.origin + await proxyPath(secret, s.url, s.referer), proxied: true}))) : [];
+      }
+    return json({site: siteId, embed, sources: streams}, 200, 3600);
+  }
   if (path === '/api/readfy/search') return json(await searchManga(q.get('q')));
   if (path === '/api/readfy/popular') return json(await popularManga(q.get('offset')), 200, 600);
   m = path.match(/^\/api\/readfy\/manga\/([a-f0-9-]{16,48})\/chapters$/i);
@@ -426,8 +459,27 @@ function adminResponse(out) {
   return new Response(JSON.stringify(out.data || {}), {status: out.status, headers});
 }
 
+// Herkese aynı dönen katalog yanıtları Cloudflare edge önbelleğinde tutulur (kendi max-age süreleri kadar).
+// Böylece yeni bir Worker örneği her ziyaretçi için TMDB/AniList'e baştan gitmez. Anahtar kontrolü önbellekten
+// önce yapılır; kaynak/profil gibi kişiye ya da ana göre değişen uçlar (no-store) hiç önbelleğe girmez.
+const EDGE_CACHED = /^\/api\/(home|week|browse|search|genres|trailer|title|episodes)(\/|$)/;
+async function cachedApi(url, env, ctx) {
+  const cache = EDGE_CACHED.test(url.pathname) ? globalThis.caches?.default : null;
+  const key = cache && new Request(url.href, {method: 'GET'});
+  if (cache) {
+    const hit = await cache.match(key).catch(() => null);
+    if (hit) return hit;
+  }
+  const res = await api(url, env);
+  if (cache && res.status === 200 && /(^|[\s,])public, max-age=[1-9]/.test(res.headers.get('cache-control') || '')) {
+    const put = cache.put(key, res.clone()).catch(() => {});
+    if (ctx?.waitUntil) ctx.waitUntil(put);
+  }
+  return res;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const gateConfig = adminConfig(env);
     if (gateConfig && url.pathname === '/' + gateConfig.path) {
@@ -483,6 +535,43 @@ export default {
       const store = profileKv(env);
       open = store && await profileOpen(store, requestKey(request.headers.get('x-lovell-key'), request.headers.get('cookie')));
       if (!open) return json({error: 'Anahtar gerekli'}, 401);
+    }
+    // Korumalı indirmeler (R2). Yalnız anahtarla girenler erişir; dosya adı sabit listeden gelir (keyfi R2 erişimi yok).
+    {
+      const dl = url.pathname.match(/^\/api\/indir\/([a-z0-9.-]+)$/);
+      if (dl) {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return json({error: 'Desteklenmeyen istek'}, 405);
+        const DOWNLOADS = {'lovell.msi': {object: 'lovell.msi', filename: 'Lovell.msi', type: 'application/x-msi'}};
+        const item = DOWNLOADS[dl[1]];
+        if (!item) return json({error: 'Dosya bulunamadı'}, 404);
+        if (!env.DOWNLOADS) return json({error: 'İndirme kaynağı ayarlanmamış'}, 503);
+        const range = request.headers.get('range');
+        const m = range && range.match(/^bytes=(\d*)-(\d*)$/);
+        const opt = {};
+        if (m) {
+          if (m[1] && m[2]) opt.range = {offset: Number(m[1]), length: Number(m[2]) - Number(m[1]) + 1};
+          else if (m[1]) opt.range = {offset: Number(m[1])};
+          else if (m[2]) opt.range = {suffix: Number(m[2])};
+        }
+        const obj = request.method === 'HEAD' ? await env.DOWNLOADS.head(item.object) : await env.DOWNLOADS.get(item.object, opt);
+        if (!obj) return json({error: 'Dosya bulunamadı'}, 404);
+        const h = new Headers();
+        h.set('content-type', item.type);
+        h.set('content-disposition', `attachment; filename="${item.filename}"`);
+        h.set('cache-control', 'private, no-store');
+        h.set('accept-ranges', 'bytes');
+        if (request.method === 'HEAD') { h.set('content-length', String(obj.size)); return new Response(null, {headers: h}); }
+        const r = obj.range;
+        if (r && (r.offset || (r.length != null && r.length !== obj.size))) {
+          const start = r.offset || 0;
+          const len = r.length != null ? r.length : obj.size - start;
+          h.set('content-range', `bytes ${start}-${start + len - 1}/${obj.size}`);
+          h.set('content-length', String(len));
+          return new Response(obj.body, {status: 206, headers: h});
+        }
+        h.set('content-length', String(obj.size));
+        return new Response(obj.body, {headers: h});
+      }
     }
     // Lovell Okey (okey.lovell.love) tek tıkla giriş: 2 dk geçerli, OKEY_SECRET ile imzalı bilet.
     // Ham anahtar okey tarafına hiç gitmez; okey worker'ı imzayı doğrulayıp profili aynı KV'den okur.
@@ -555,7 +644,7 @@ export default {
     if (isHlsProxyPath(url.pathname)) return handleHlsProxy(proxySecret(env), url.pathname, request.headers.get('range'), url.search);
     if (url.pathname.startsWith('/api/')) {
       try {
-        return await api(url, env);
+        return await cachedApi(url, env, ctx);
       } catch (e) {
         return json({error: e.message || 'İstek başarısız', details: e.details}, e.status === 400 ? 400 : 503);
       }

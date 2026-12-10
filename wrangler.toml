@@ -15,5 +15,10 @@ binding = "ASSETS"
 binding = "MEDIA_SOURCES"
 id = "399909eecbd84a46b352f89ba67c758e"
 
+# İndirilebilir dosyalar (ör. Lovell.msi). 25 MiB statik varlık sınırını aşan büyük dosyalar burada durur.
+[[r2_buckets]]
+binding = "DOWNLOADS"
+bucket_name = "lovell-downloads"
+
 [vars]
 WATCH_REGION = "TR"

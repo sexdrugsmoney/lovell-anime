@@ -17,3 +17,5 @@ dist
 .backup
 preview.jpg
 package-lock.json
+.ux-evidence
+*.err

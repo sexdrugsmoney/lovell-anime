@@ -60,9 +60,11 @@ export function externalWatchSites(a) {
   {names: ['torrent no shoujo','wind breaker'], sites: [{site:'AnimODE',url:'https://animode.cloud/anime/wind-breaker',language:'Türkçe dublaj'}]},
  ];
 
- for (const anime of turkishDubAnime) {
-  if (anime.names.some(n => animeNames.includes(n))) {
-   return anime.sites;
+ if (a?.kind !== 'movie') {
+  for (const anime of turkishDubAnime) {
+   if (anime.names.some(n => animeNames.includes(n))) {
+    return anime.sites;
+   }
   }
  }
 

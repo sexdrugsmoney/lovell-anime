@@ -59,7 +59,7 @@ VidHawk, Vidly Anime, JustPlay
 
 ## 📊 Mevcut Kaynaklar
 
-### Film/TV: 14 Türkçe Dublaj Platformu
+### Film/TV: 16 Türkçe Dublaj Platformu
 
 | Platform | Tür | Durum |
 |----------|-----|-------|
@@ -77,6 +77,8 @@ VidHawk, Vidly Anime, JustPlay
 | Vizyon | Film/TV | ✅ Aktif |
 | FullFilmizle | Film | ✅ Aktif |
 | HDOnline | Film/TV | ✅ Aktif |
+| Filmizyon (vixolity) | Film/TV — Türkçe ses izi varsa dublaj, yoksa Türkçe altyazılı | ✅ `fetchFilmizyonDub` — IMDb kimliğinden doğrudan HLS, `/api/hls` geçidinden oynar |
+| SinemaIzle (vidmixi) | Film/TV — dublaj etiketi ana listedeki Türkçe ses izinden (sayfa etiketine güvenilmez), yoksa Türkçe altyazılı | ✅ `fetchSinemaizleDub` — arama JSON → oturum + CSRF ile `/px` → vidmixi HLS, `/api/hls` geçidinden; SRT altyazı geçitte VTT olur |
 
 ### Anime: 20 Türkçe Dublaj Kaynağı
 
@@ -91,8 +93,9 @@ VidHawk, Vidly Anime, JustPlay
 | Türkçe Dübbing Merkezi | Türkçe Dublaj | ✅ Yedek |
 | Anime Nyus | Türkçe Dublaj | ✅ Yedek |
 | AniStudio | Türkçe Dublaj | ✅ Yedek |
-| TurkAnime | Türkçe Dublaj | ✅ Yedek |
-| AnimeIzle | Türkçe Dublaj | ✅ Yedek |
+| TurkAnime | Türkçe Altyazı (fansub; dublaj yok) | ✅ `fetchTurkanimeEmbed` — iç host gömülür (SendVid, Mail.ru, Drive, OK.ru, Sibnet, Mp4Upload, VK) |
+| AnimeIzle (animeizle.org) | Bölüm bilgi satırına göre: "Ses: Türkçe dublaj" → dublaj, "Altyazı: Türkçe" → altyazılı | ✅ `fetchAnimeizleSources` — AniList kimliği og:image ile doğrulanır; HLS `/api/hls` geçidinden, MP4 doğrudan |
+| Animeler.live | Türkçe Altyazı (fansub) | ✅ `fetchAnimelerEmbed` — kimlik anilist.co bağlantısıyla doğrulanır; yalnız güvenli hostlar (SendVid, Mail.ru, Drive…) |
 | Anime Hayati | Türkçe Dublaj | ✅ Yedek |
 | AniPlanet | Türkçe Dublaj | ✅ Yedek |
 | Anime Planet TR | Türkçe Dublaj | ✅ Yedek |

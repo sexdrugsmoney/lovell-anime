@@ -76,6 +76,27 @@
 - DDizici (Pilavyer oynatıcı) - Oynatıcı yalnızca kendi ortak sitelerinden gelen istekleri kabul ediyor; diğer referer'larda 403 dönüyor. Sağlayıcı ddizici.org referer/origin bilgisini taklit ederek bu kilidi aşıyordu; taklit ve sağlayıcı kodu kaldırıldı.
 ```
 
+## 🔎 İncelenip Eklenmeyen Adaylar (2026-11-30)
+```
+- YabanciDizi (yabancidizi.news) - Türkçe dublaj sekmesi var, ancak sunucu isteklerine Cloudflare bot doğrulaması gösteriyor; doğrulamayı atlatmak politikaya aykırı.
+- Anizium - Türkçe dublaj anime; ücretli üyelik olduğu düşünülüyor (doğrulanmadı), eklenmedi.
+- Dizipal (dizipal943) - Alan adı park edilmiş, site kapalı.
+- AnimeRank, FullHDFilmizlesene.so, TRAnimeci - Alan adları çözülmüyor.
+```
+
+## 🔎 İncelenip Eklenmeyen Adaylar (2026-12-01)
+```
+- TekIzle ağı (tekizle, primeizle, pfilmizle, webfilmizle, filmboxizle, kralfilmizle; aynı veritabanı, hotstream oynatıcı) - Akış ayıklanabiliyor ama filmlerin ~%95'inde dil etiketi yok; dublaj olduğu doğrulanamıyor.
+- Ultraiz - TekIzle ile aynı hotstream oynatıcı, aynı etiket sorunu.
+- Lovefilmizle - Tek VidMoly kaynağı, dil bilgisi yok.
+- Dizibol, Dizigom (dizigom2.biz), ddizibox - Aynı "pilavyer" oynatıcı; akış jetonu istek atan IP + ASN'ye bağlı (Worker çıkış IP'si değişir), ses izinde dil yok.
+- Dizilab / Diziboxum (yabancidizim.com oynatıcı) - Her referer ile 403 "Access Denied".
+- Dizipal (dizipalorijinal26) - /api/embed.php yanıt vermiyor (25 sn zaman aşımı), alan adı sürekli değişiyor.
+- Setfilmizle - Oynatıcı (setplay → fastplay) HDFilmCehennemi / FullHD ile aynı altyapı; katmanlı şifreli çerçeve, dil bilgisi yok.
+- Makisekurisu.site (Animeler.live'ın kendi oynatıcısı) - Dışarıdan 403.
+- Webteizle, FilmMakinesi.to, Filmlerce, Anizm, KoreanTürk, DiziCaN, YabanciDizi.news - Cloudflare bot doğrulaması.
+```
+
 ## ✅ Tutulan Kaynaklar (Sadece Türkçe Dublaj)
 
 ### Film/TV Türkçe Dublaj Kaynakları (14)
@@ -104,7 +125,7 @@
 7. **Türkçe Dübbing Merkezi** - Türkçe dublaj
 8. **Anime Nyus** - Türkçe dublaj
 9. **AniStudio** - Türkçe dublaj
-10. **TurkAnime** - Türkçe dublaj
+10. **TurkAnime** - Türkçe altyazı (fansub; sitede dublaj yok). `/embed/` sarmalayıcısı SAMEORIGIN olduğundan içindeki host adresi gömülür; Dood/Filemoon/StreamSB gibi reklamlı hostlar alınmaz.
 11. **AnimeIzle** - Türkçe dublaj
 12. **Anime Hayati** - Türkçe dublaj
 13. **AniPlanet** - Türkçe dublaj
