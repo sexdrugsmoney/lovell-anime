@@ -5,12 +5,13 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ROOT} from './lib/env.js';
 import {tmdbGet, netStatus} from './lib/net.js';
-import {browse, search, home, detail, trailer, episodes, airingWeek, GENRES, genresFor, dataErrors} from './lib/catalog.js';
+import {browse, search, home, detail, trailer, episodes, airingWeek, GENRES, MEDIA_GENRES, genresFor, dataErrors} from './lib/catalog.js';
 import {sources, library, resolveMedia, srtToVtt, scan, MEDIA_DIR, vidriftUrl, embedSources, remoteSources, trArchiveEmbeds, turkishSubs, dizi78Embeds, hdFilmizleEmbeds, zenkaiiReanimeEmbeds, animecixEmbeds, turkanimeEmbeds, animelerEmbeds, dizifonEmbeds, PROXY_SECRET} from './lib/media.js';
 import {Readable} from 'node:stream';
 import {handleHlsProxy, isHlsProxyPath, proxyPath} from './lib/hls-proxy.js';
 import {isTurkishSource, isTurkishEmbed} from './lib/providers.js';
-import {searchAdult, adultEmbed, fetchXvideosStream, fetchDoedaStream} from './lib/adult.js';
+import {searchAdult, adultEmbed, fetchXvideosStream, fetchDoedaStream, fetchDoedaFrame, fetchDoedaShelves, fetchDoedaCategory, fetchKopedaStream, fetchPizdeStream, azginItem, fetchDoedaRandom} from './lib/adult.js';
+import {adultCodeOk} from './lib/adult-gate.js';
 import {profileRequest, requestKey, profileOpen, passCookie, clearPassCookie, normalizeKey, hashKey} from './lib/profiles.js';
 import {fileProfileStore} from './lib/profile-store.js';
 import {adminConfig, adminRequest} from './lib/admin.js';
@@ -228,6 +229,15 @@ export const server = http.createServer(async (req, res) => {
   }
   // Yerel sürümde tek tıkla giriş bileti yok (KV paylaşılmıyor): Okey sitesi anahtarı kendisi sorar.
   if (u.pathname === '/api/okey-ticket') return json(res, 200, {url: process.env.OKEY_URL || 'https://okey.lovell.love/'});
+  // +18 gizli kapı: kod anahtara bağlıdır (bkz. lib/adult-gate.js). POST gövdesi gerekir.
+  if (u.pathname === '/api/adult/gate') {
+    if (req.method !== 'POST') return json(res, 405, {error: 'Desteklenmeyen istek'});
+    if (String(process.env.ADULT_PUBLIC || '') === '1') return json(res, 200, {ok: true});
+    const body = await readJson(req).catch(() => ({}));
+    const hash = await hashKey(requestKey(req.headers['x-lovell-key'], req.headers.cookie));
+    const ok = await adultCodeOk(process.env, hash, body?.code);
+    return ok ? json(res, 200, {ok: true}) : json(res, 403, {error: 'Kod yanlış'});
+  }
   if (u.pathname === '/api/music/lookup') {
     if (req.method !== 'POST') return json(res, 405, {error: 'Desteklenmeyen istek'});
     try {
@@ -286,6 +296,23 @@ export const server = http.createServer(async (req, res) => {
     if (u.pathname === '/api/home') return json(res, 200, await home(q.get('section')), 300);
     if (u.pathname === '/api/week') return json(res, 200, await airingWeek(), 600);
     if (u.pathname === '/api/browse') return json(res, 200, await browse({kind: q.get('kind'), genre: q.get('genre') || '', sort: q.get('sort') || 'popular', page: int(q.get('page')), q: q.get('q') || '', section: q.get('section')}), 300);
+    // Rulet: rastgele tür + rastgele sayfa + rastgele başlık (film/dizi)
+    if (u.pathname === '/api/rulet') {
+      const kind = q.get('kind') === 'tv' ? 'tv' : 'movie';
+      const section = q.get('section') === 'anime' ? 'anime' : 'media';
+      const pool = (section === 'anime' ? GENRES : MEDIA_GENRES) || [];
+      const genre = pool.length ? pool[Math.floor(Math.random() * pool.length)].id : '';
+      // Rastgele sayfa: popüler havuzda 20 sayfaya kadar in (sayfa 1 çok bilinenleri döndürür)
+      for (let t = 0; t < 3; t++) {
+        const page = 1 + Math.floor(Math.random() * (t === 0 ? 20 : 8));
+        const data = await browse({kind, genre, sort: 'popular', page, section}).catch(() => null);
+        const items = (data?.items || []).filter(x => x?.id && x?.title);
+        if (!items.length) continue;
+        const item = items[Math.floor(Math.random() * items.length)];
+        return json(res, 200, {item, genre});
+      }
+      return json(res, 404, {error: 'Uygun başlık bulunamadı'});
+    }
     if (u.pathname === '/api/search') return json(res, 200, await search(q.get('q'), q.get('section')), 300);
     let m = u.pathname.match(/^\/api\/title\/(tv|movie|al)\/(\d{1,9})$/);
     if (m) return json(res, 200, await detail(m[1], m[2]), 600);
@@ -357,10 +384,31 @@ export const server = http.createServer(async (req, res) => {
     // +18 arama: kaynak sitelerin kendi arama uçları; TMDB gerekmez. Sonuçlar gömülebilir iframe adresleridir.
     if (u.pathname === '/api/adult/search') {
       const query = String(q.get('q') || '').trim();
-      if (!query) return json(res, 200, {site: 'adult', items: []});
       const sites = String(q.get('sites') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
-      const items = await searchAdult(query, {sites, page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => []);
+      const cat = String(q.get('cat') || '').replace(/[^a-z0-9-]/g, '');
+      if (!query && !cat) return json(res, 200, {site: 'adult', items: []});
+      const items = cat
+        ? await fetchDoedaCategory(cat, {page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => [])
+        : await searchAdult(query, {sites, page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => []);
       return json(res, 200, {site: 'adult', query, items});
+    }
+    // +18 vitrin: aramasız kategori rafları (Doeda). Türkçe içerik en başta.
+    if (u.pathname === '/api/adult/home') {
+      const shelves = await fetchDoedaShelves({perShelf: Math.min(18, int(q.get('per'), 12))}).catch(() => []);
+      return json(res, 200, {site: 'adult', shelves});
+    }
+    // Rulet: rastgele kategori + rastgele video
+    if (u.pathname === '/api/adult/random') {
+      const item = await fetchDoedaRandom({}).catch(() => null);
+      if (!item) return json(res, 404, {error: 'Video bulunamadı'});
+      return json(res, 200, {site: 'adult', item});
+    }
+    // Oynatıcı çerçevesi: komple site sayfası değil, yalnız video oynatıcısı (Doeda → jetplayer).
+    m = u.pathname.match(/^\/api\/adult\/frame\/([a-z0-9-]+)$/);
+    if (m) {
+      const src = await fetchDoedaFrame({slug: m[1]}).catch(() => '');
+      if (!src) return json(res, 404, {error: 'Oynatıcı bulunamadı'});
+      return json(res, 200, {url: src});
     }
     // Tek video (paylaşılan bağlantı): doğrudan akış varsa 'sources', her hâlde 'embed' döner.
     m = u.pathname.match(/^\/api\/adult\/video\/([a-z0-9-]+)$/);
@@ -369,14 +417,22 @@ export const server = http.createServer(async (req, res) => {
       const vid = rest.join('-');
       const embed = adultEmbed({site: siteId, id: vid});
       if (!embed) return json(res, 404, {error: 'Video bulunamadı'});
+      // Azgın ifşa: oynatıcı yok, gönderinin gofile bağlantısı ve açıklaması döner
+      if (siteId === 'azgin') {
+        const item = await azginItem(vid).catch(() => null);
+        return json(res, 200, {site: siteId, embed: {...embed, ...(item || {})}, frame: null, sources: []});
+      }
+      const frame = siteId === 'doeda' ? await fetchDoedaFrame({slug: vid}).catch(() => '') : '';
       let streams = siteId === 'xvideos' ? await fetchXvideosStream({id: vid}).catch(() => []) : [];
+      if (siteId === 'kopeda') streams = await fetchKopedaStream({slug: vid}).catch(() => []);
+      if (siteId === 'pizde') streams = await fetchPizdeStream({slug: vid}).catch(() => []);
       if (siteId === 'doeda') {
         // Doeda akışı referer ister: imzalı geçitten geçirilir, oynatıcı doğrudan oynatır.
         const raw = await fetchDoedaStream({slug: vid}).catch(() => []);
         const origin = `http://${req.headers.host || 'localhost'}`;
         streams = await Promise.all(raw.map(async s => ({...s, url: origin + await proxyPath(PROXY_SECRET, s.url, s.referer), proxied: true})));
       }
-      return json(res, 200, {site: siteId, embed, sources: streams});
+      return json(res, 200, {site: siteId, embed, frame: frame || null, sources: streams});
     }
     if (u.pathname === '/api/readfy/search') return json(res, 200, await searchManga(q.get('q')));
     if (u.pathname === '/api/readfy/popular') return json(res, 200, await popularManga(q.get('offset')), 600);

@@ -281,16 +281,17 @@ const withSection = path => path + (path.includes('?') ? '&' : '?') + 'section='
 
 // ---------------- Animasyon yardımcıları ----------------
 const TAB_INDEX = { anime: 0, media: 1, livetv: 2, adult: 3 };
-// Dört bölümlü kayan düğme: seçili sekmeyi ve kaydırıcının yerini/genişliğini ayarlar.
+// Üç bölümlü kayan düğme: seçili sekmeyi ve kaydırıcının yerini/genişliğini ayarlar.
 function positionTabGlider() {
   const bar = $('.top .tab-bar');
   if (!bar) return;
   const btn = bar.querySelector('.tab-btn.active') || bar.querySelector('.tab-btn[aria-selected="true"]');
-  if (!btn) return;
+  if (!btn) { bar.classList.add('glider-hidden'); return; }
   const br = bar.getBoundingClientRect();
   const r = btn.getBoundingClientRect();
   if (!r.width) return;
   const x = r.left - br.left - bar.clientLeft;
+  bar.classList.remove('glider-hidden');
   bar.style.setProperty('--gx', `${x.toFixed(2)}px`);
   bar.style.setProperty('--gw', `${r.width.toFixed(2)}px`);
   bar.classList.add('glider-ready');
@@ -667,6 +668,7 @@ async function viewHome(v) {
       ${rest.slice(0, 2).map(shelf).join('')}
       ${shelf({ title: 'Listem', items: listed, more: '#/listem', layout: media ? 'land' : 'poster' })}
       ${discoverBlock()}
+      ${ruletBlock()}
       ${reelsTeaser()}
       ${rest.slice(2).map(shelf).join('')}
     </div>`;
@@ -674,9 +676,42 @@ async function viewHome(v) {
   bindShelves();
   bindFresh(fresh, v);
   bindDiscover(v);
+  bindRulet(v);
   imgFallback();
   observeCards();
   setStatus(data.source);
+}
+
+// Rulet: rastgele film/dizi. Bölüme göre tür havuzundan çeker, sonucu doğrudan sayfasına götürür.
+function ruletBlock() {
+  const anime = section === 'anime';
+  return `<section class="rulet-card" aria-labelledby="rulet-h">
+    <div>
+      <p class="eyebrow">Karar veremiyorsan</p>
+      <h2 id="rulet-h">Rulet</h2>
+      <p>${anime ? 'Tür havuzundan rastgele bir anime seçerim.' : 'Tür havuzundan rastgele bir film ya da dizi seçerim.'} Beğenmezsen tekrar at.</p>
+    </div>
+    <div class="rulet-actions">
+      <button class="btn btn-play" type="button" data-rulet="${anime ? 'tv' : 'movie'}">${anime ? '🎲 Rastgele anime' : '🎲 Rastgele film'}</button>
+      <button class="btn btn-ghost" type="button" data-rulet="${anime ? 'movie' : 'tv'}">${anime ? '🎬 Rastgele film' : '📺 Rastgele dizi'}</button>
+    </div>
+  </section>`;
+}
+
+function bindRulet(v) {
+  $$('[data-rulet]').forEach(b => {
+    b.onclick = async () => {
+      const kind = b.dataset.ruletKind || b.dataset.rulet || 'movie';
+      b.disabled = true;
+      try {
+        const data = await api(`/api/rulet?kind=${kind}&section=${section}`);
+        if (v !== routeId) return;
+        if (!data.item?.id) { toast('Uygun başlık bulunamadı'); return; }
+        location.hash = watchHref(data.item, 1, 1);
+      } catch { toast('Rulet çalışmadı'); }
+      finally { b.disabled = false; }
+    };
+  });
 }
 
 // ---------------- Dizilla tarzı ana sayfa blokları ----------------
@@ -2254,6 +2289,47 @@ async function fetchChannels() {
   } finally { busyEnd(); }
 }
 // ---------------- +18 (yetişkin) sekmesi ----------------
+// Gizli bölüm: sekmede görünmez, adresi bilen girmez. Erişim, profildeki anahtara bağlı bir koda dayanır.
+// Kod sunucuda anahtarın özetinden üretilir (lib/adult-gate.js); tarayıcı yalnız "evet" cevabını saklar.
+const ADULT_CODE_KEY = 'lovell.adultCode';
+const adultUnlocked = () => !!store.get(ADULT_CODE_KEY, '');
+// Sekme gizliliği: kilit açıksa görünür
+function syncAdultTab() {
+  if (adultUnlocked()) document.documentElement.dataset.adult = '1';
+  else delete document.documentElement.dataset.adult;
+  positionTabGlider();
+}
+function viewAdultLock(v) {
+  document.title = '+18 — LOVELL';
+  main.innerHTML = `<div class="page adult-page">
+    <form class="adult-lock" id="adult-lock">
+      <p class="eyebrow"><span class="adult-badge">18+</span> Gizli bölüm</p>
+      <h1>Kod gerekli</h1>
+      <p class="adult-sub">Bu bölüm herkese açık değil. Erişim kodunu yaz.</p>
+      <input id="adult-code" type="password" autocomplete="off" placeholder="Erişim kodu" aria-label="Erişim kodu">
+      <p class="adult-lock-err" id="adult-lock-err"></p>
+      <button class="btn btn-play" type="submit">Aç</button>
+    </form>
+  </div>`;
+  $('#adult-lock').onsubmit = async e => {
+    e.preventDefault();
+    const code = $('#adult-code').value.trim();
+    if (!code) return;
+    const err = $('#adult-lock-err');
+    err.textContent = 'Kontrol ediliyor…';
+    try {
+      await apiSend('/api/adult/gate', 'POST', {code});
+      if (v !== routeId) return;
+      store.set(ADULT_CODE_KEY, code);
+      syncAdultTab();
+      route();
+    } catch (e2) {
+      err.textContent = e2.status === 403 ? 'Kod yanlış.' : (e2.message || 'Denetlenemedi');
+    }
+  };
+  $('#adult-code').focus({ preventScroll: true });
+}
+
 // Kaynaklar kendi sitelerinin arama uçlarından gelir; oynatma gömülü iframe iledir (X-Frame-Options yok).
 // Bazı kaynaklarda (XVideos) doğrudan HLS de çıkarılır; o varsa kendi oynatıcımızda, yoksa iframe'de açılır.
 const ADULT_SITES = [
@@ -2262,19 +2338,28 @@ const ADULT_SITES = [
   { id: 'xvideos', label: 'XVideos' },
   { id: 'xhamster', label: 'xHamster' },
   { id: 'doeda', label: 'Doeda (TR)' },
+  { id: 'kopeda', label: 'Kopeda (TR)' },
+  { id: 'pizde', label: 'Pizde' },
+  { id: 'azgin', label: 'Azgın İfşa' },
 ];
-// Varsayılan: Türkçe site en başta (Doeda), sonra yabancı kaynaklar.
-let adultState = { q: '', sites: ['doeda', 'pornhub', 'xvideos'], items: [], loading: false, error: '' };
+// Kaynak seçimi yok: arama tüm siteleri aynı anda tarar (Doeda önce gelir).
+const ADULT_ALL_SITES = ['doeda', 'kopeda', 'azgin', 'pornhub', 'xvideos'];
+let adultState = { q: '', sites: ADULT_ALL_SITES, items: [], loading: false, error: '', home: null, homeLoading: false, cat: '', catTitle: '', page: 1, more: false };
 
 function adultCard(item) {
+  // İfşa kayıtları gofile'a gider: kart bağlantısı doğrudan dış adrestir, ayrı oynatıcı açılmaz.
+  const href = item.link && item.gofile ? item.gofile : `#/18/video/${item.id}`;
+  const external = item.link && item.gofile ? ' target="_blank" rel="noopener noreferrer"' : '';
   return `<article class="adult-card">
-    <a class="adult-thumb" href="#/18/video/${esc(item.id)}" data-adult="${esc(item.id)}">
+    <a class="adult-thumb" href="${esc(href)}"${external} data-adult="${esc(item.id)}">
       ${item.thumb ? `<img src="${esc(item.thumb)}" alt="" loading="lazy" decoding="async" data-fb>` : ''}
       <span class="adult-site">${esc(ADULT_SITES.find(s => s.id === item.site)?.label || item.site)}</span>
       ${item.duration ? `<span class="adult-dur">${esc(item.duration)}</span>` : ''}
-      <span class="adult-play" aria-hidden="true">${PLAY}</span>
+      ${item.score ? `<span class="adult-score">${esc(item.score)}/10</span>` : ''}
+      <span class="adult-play" aria-hidden="true">${item.link ? '↗' : PLAY}</span>
     </a>
     <p class="adult-title">${esc(String(item.name || '').replace(/^[^·]+·\s*/, ''))}</p>
+    ${item.desc ? `<p class="adult-desc">${esc(item.desc)}</p>` : ''}
   </article>`;
 }
 
@@ -2282,24 +2367,54 @@ function adultSkeleton() {
   return `<div class="adult-grid">${Array.from({ length: 12 }, () => '<span class="skeleton sk-adult"></span>').join('')}</div>`;
 }
 
-async function searchAdultVideos(v) {
+async function searchAdultVideos(v, cat) {
   const q = adultState.q.trim();
-  if (!q) { adultState.items = []; adultState.error = ''; renderAdultResults(); return; }
-  adultState.loading = true; adultState.error = '';
-  renderAdultResults();
+  if (!q && !cat) { adultState.items = []; adultState.error = ''; renderAdultResults(); return; }
+  // Kategori görünümü sayfalanır; arama tek seferde gelir
+  if (cat) { adultState.cat = cat; adultState.page = 1; adultState.items = []; adultState.more = false; }
+  adultState.loading = !cat; adultState.error = '';
+  if (!cat) renderAdultResults(); else renderAdultCat(true);
   try {
-    const p = new URLSearchParams({ q, sites: adultState.sites.join(','), limit: '24' });
+    const p = new URLSearchParams({ limit: '24' });
+    if (cat) { p.set('cat', cat); p.set('q', ''); p.set('page', String(adultState.page)); }
+    else { p.set('q', q); p.set('sites', adultState.sites.join(',')); }
     const data = await api(`/api/adult/search?${p}`);
     if (v !== routeId) return;
-    adultState.items = Array.isArray(data.items) ? data.items : [];
-    if (!adultState.items.length) adultState.error = 'Sonuç yok. Başka bir kelime dene.';
+    const got = Array.isArray(data.items) ? data.items : [];
+    if (cat) { adultState.items = adultState.page === 1 ? got : [...adultState.items, ...got]; adultState.more = got.length >= 12; }
+    else adultState.items = got;
+    if (!adultState.items.length) adultState.error = cat ? 'Bu kategoride sonuç yok.' : 'Sonuç yok. Başka bir kelime dene.';
   } catch (e) {
     if (v !== routeId) return;
     adultState.error = e.message || 'Arama yapılamadı';
-    adultState.items = [];
+    if (!cat) adultState.items = [];
   } finally {
-    if (v === routeId) { adultState.loading = false; renderAdultResults(); }
+    if (v === routeId) { adultState.loading = false; cat ? renderAdultCat() : renderAdultResults(); }
   }
+}
+
+// Kategori listesi: başlık + geri + kartlar + "daha fazla"
+function renderAdultCat(loading) {
+  const box = $('#adult-results');
+  if (!box) return;
+  const title = adultState.catTitle || adultState.cat;
+  if (loading && !adultState.items.length) {
+    box.innerHTML = `<div class="adult-cat-head"><h2>${esc(title)}</h2></div>${adultSkeleton()}`;
+    return;
+  }
+  if (adultState.error && !adultState.items.length) {
+    box.innerHTML = `<div class="adult-cat-head"><h2>${esc(title)}</h2></div>${emptyState({ icon: 'tv', title: adultState.error, text: 'Başka bir kategori dene.' })}`;
+    return;
+  }
+  box.innerHTML = `<div class="adult-cat-head">
+      <h2>${esc(title)}</h2>
+      <button class="btn btn-sm btn-ghost" type="button" data-cat-back>← Vitrine dön</button>
+    </div>
+    <div class="adult-grid">${adultState.items.map(adultCard).join('')}</div>
+    ${adultState.more ? '<div class="adult-more"><button class="btn btn-ghost" type="button" data-cat-more>Daha fazla</button></div>' : ''}`;
+  imgFallback(box);
+  $('[data-cat-back]', box).onclick = () => { adultState.cat = ''; adultState.catTitle = ''; adultState.items = []; renderAdultHome(); };
+  $('[data-cat-more]', box)?.addEventListener('click', () => { adultState.page++; searchAdultVideos(routeId, adultState.cat); });
 }
 
 function renderAdultResults() {
@@ -2310,12 +2425,56 @@ function renderAdultResults() {
     box.innerHTML = emptyState({ icon: 'tv', title: adultState.error, text: adultState.q ? 'Kaynak siteler bazen geçici olarak yavaşlar.' : 'Kutuya bir kelime yazıp ara.' });
     return;
   }
-  if (!adultState.items.length) {
-    box.innerHTML = emptyState({ icon: 'tv', title: 'Aramaya hazır', text: 'Pornhub, Eporner, XVideos ve xHamster aynı anda aranır.' });
-    return;
-  }
+  if (!adultState.items.length) { renderAdultHome(); return; }
   box.innerHTML = `<p class="adult-count">${adultState.items.length} sonuç</p><div class="adult-grid">${adultState.items.map(adultCard).join('')}</div>`;
   imgFallback(box);
+}
+
+// ----- Vitrin: aramasız kategori rafları (Doeda). Türkçe raflar en başta. -----
+function adultShelfRow(shelf) {
+  return `<section class="adult-shelf" aria-labelledby="as-${esc(shelf.id)}">
+    <div class="adult-shelf-head">
+      <h2 id="as-${esc(shelf.id)}">${esc(shelf.title)}</h2>
+      <button class="btn btn-sm btn-ghost" type="button" data-more-cat="${esc(shelf.cat || shelf.id.replace(/^doeda-/, ''))}" data-more-title="${esc(shelf.title)}">Tümünü gör</button>
+    </div>
+    <div class="adult-row">${shelf.items.map(adultCard).join('')}</div>
+  </section>`;
+}
+
+function renderAdultHome() {
+  const box = $('#adult-results');
+  if (!box) return;
+  if (adultState.homeLoading && !adultState.home) { box.innerHTML = adultSkeleton(); return; }
+  const shelves = adultState.home?.shelves || [];
+  if (!shelves.length) {
+    box.innerHTML = emptyState({ icon: 'tv', title: 'Vitrin yüklenemedi', text: 'Doeda\'ya ulaşılamadı. Arama yapabilir ya da tekrar deneyebilirsin.', actions: '<button class="btn btn-play" type="button" data-adult-retry>Tekrar dene</button>' });
+    $('[data-adult-retry]', box)?.addEventListener('click', () => loadAdultHome(true));
+    return;
+  }
+  box.innerHTML = shelves.map(adultShelfRow).join('');
+  imgFallback(box);
+  $$('[data-more-cat]', box).forEach(b => {
+    b.onclick = () => {
+      adultState.q = '';
+      adultState.catTitle = b.dataset.moreTitle || b.dataset.moreCat;
+      searchAdultVideos(routeId, b.dataset.moreCat);
+    };
+  });
+}
+
+async function loadAdultHome(force) {
+  if (adultState.home && !force) { renderAdultHome(); return; }
+  adultState.homeLoading = true;
+  if (!adultState.home) renderAdultHome();
+  try {
+    const data = await api('/api/adult/home?per=12');
+    adultState.home = { shelves: Array.isArray(data.shelves) ? data.shelves : [] };
+  } catch {
+    adultState.home = { shelves: [] };
+  } finally {
+    adultState.homeLoading = false;
+    if (!$('#adult-input')?.value.trim()) renderAdultHome();
+  }
 }
 
 async function viewAdult(v) {
@@ -2324,32 +2483,40 @@ async function viewAdult(v) {
     <header class="adult-head">
       <p class="eyebrow"><span class="adult-badge">18+</span> Yetişkin</p>
       <h1>+18</h1>
-      <p class="adult-sub">Dört kaynak aynı anda aranır; seçtiğin video gömülü oynatıcıda açılır.</p>
+      <p class="adult-sub">Kategoriler hazır. Arama yaparsan tüm kaynaklar aynı anda taranır; tek tek seçmene gerek yok.</p>
       <form class="adult-search" id="adult-form" role="search">
         <input id="adult-input" type="search" placeholder="Kelime yaz (ör. türk, amateur)" autocomplete="off" enterkeyhint="search" value="${esc(adultState.q)}" aria-label="Yetişkin video ara">
         <button class="btn btn-play" type="submit">Ara</button>
       </form>
-      <div class="adult-sites" role="group" aria-label="Kaynaklar">
-        ${ADULT_SITES.map(s => `<button type="button" class="chip${adultState.sites.includes(s.id) ? ' on' : ''}" data-adult-site="${s.id}" aria-pressed="${adultState.sites.includes(s.id)}">${esc(s.label)}</button>`).join('')}
-      </div>
+      <button class="btn btn-ghost adult-roulette" type="button" id="adult-roulette">🎲 Rulet — rastgele video</button>
     </header>
     <div id="adult-results"></div>
   </div>`;
-  $('#adult-form').onsubmit = e => { e.preventDefault(); adultState.q = $('#adult-input').value; searchAdultVideos(v); };
-  $$('[data-adult-site]').forEach(b => {
-    b.onclick = () => {
-      const id = b.dataset.adultSite;
-      const on = adultState.sites.includes(id);
-      if (on && adultState.sites.length === 1) return;   // en az bir kaynak açık kalır
-      adultState.sites = on ? adultState.sites.filter(x => x !== id) : [...adultState.sites, id];
-      b.classList.toggle('on', !on);
-      b.setAttribute('aria-pressed', String(!on));
-      if (adultState.q) searchAdultVideos(v);
-    };
-  });
-  renderAdultResults();
-  if (adultState.q && !adultState.items.length) searchAdultVideos(v);
-  if (!adultState.q) $('#adult-input')?.focus({ preventScroll: true });
+  $('#adult-form').onsubmit = e => {
+    e.preventDefault();
+    const q = $('#adult-input').value.trim();
+    adultState.q = q;
+    if (q) searchAdultVideos(v);
+    else renderAdultHome();
+  };
+  // Kutuyu temizleyince vitrine dön
+  $('#adult-input').oninput = e => { if (!e.target.value.trim() && adultState.q) { adultState.q = ''; renderAdultHome(); } };
+  // Rulet: rastgele kategori + video, doğrudan oynatıcıya gider
+  $('#adult-roulette').onclick = async () => {
+    const b = $('#adult-roulette');
+    b.disabled = true; b.textContent = '🎲 Atılıyor…';
+    try {
+      const data = await api('/api/adult/random');
+      if (data.item?.id) location.hash = `#/18/video/${data.item.id}`;
+      else toast('Video bulunamadı');
+    } catch { toast('Rulet çalışmadı'); }
+    finally { b.disabled = false; b.textContent = '🎲 Rulet — rastgele video'; }
+  };
+  // Vitrin hemen yüklenir; arama yalnız kutu doluyken çalışır
+  loadAdultHome();
+  if (adultState.cat) { searchAdultVideos(v, adultState.cat); return; }
+  if (adultState.q) searchAdultVideos(v);
+  else $('#adult-input')?.focus({ preventScroll: true });
 }
 
 // Tek video sayfası: önce yalnız iskelet; doğrudan HLS varsa kendi oynatıcımız, yoksa iframe açılır.
@@ -2366,12 +2533,14 @@ async function viewAdultVideo(v, rawId) {
   if (!embed?.url) { main.innerHTML = `<div class="page">${errorBox(Error('Video bulunamadı'))}</div>`; return; }
   const site = ADULT_SITES.find(s => s.id === embed.site)?.label || embed.site;
   const stream = (data.sources || []).find(s => s.url);
+  // Doeda'da asıl oynatıcı jetplayer'dır: komple site sayfası değil, yalnız video çerçevesi gömülür.
+  const frame = data.frame || (stream ? '' : embed.url);
   main.innerHTML = `<div class="page adult-page">
     <p class="eyebrow"><a href="#/18">+18</a> · ${esc(site)}</p>
     <h1 class="adult-vtitle">${esc(String(embed.name || '').replace(/^[^·]+·\s*/, ''))}</h1>
     <div class="adult-stage vidrift-wrap">${stream
       ? `<video id="adult-video" class="adult-video" src="${esc(stream.url)}" controls autoplay playsinline preload="metadata" poster="${esc(embed.thumb || '')}"></video>`
-      : `<iframe class="vidrift-frame" src="${esc(embed.url)}" allowfullscreen
+      : `<iframe class="vidrift-frame" src="${esc(frame)}" allowfullscreen
         allow="autoplay; fullscreen; encrypted-media *; autoplay *; fullscreen *; picture-in-picture *"
         title="${esc(embed.name || 'Video')}" referrerpolicy="strict-origin-when-cross-origin"></iframe>`}</div>
     <div class="adult-actions">
@@ -2385,7 +2554,7 @@ async function viewAdultVideo(v, rawId) {
     if (av.dataset.fell) return;
     av.dataset.fell = '1';
     av.replaceWith(Object.assign(document.createElement('iframe'), {
-      className: 'vidrift-frame', src: embed.url, allowFullscreen: true,
+      className: 'vidrift-frame', src: frame || embed.url, allowFullscreen: true,
       allow: 'autoplay; fullscreen; encrypted-media *', referrerPolicy: 'strict-origin-when-cross-origin', title: embed.name || 'Video',
     }));
   };
@@ -3011,7 +3180,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === ',') { e.preventDefault(); openSettings(); }
   else if (app === 'hub' || app === 'lovellify' || app === 'speedfy') return;
   else if (e.key.toLowerCase() === 'g' && !watch) location.hash = '#/listem?g=gecmis';
-  else if (['1', '2', '3', '4'].includes(e.key)) $(`.tab-btn[data-tab="${['anime', 'media', 'livetv', 'adult'][Number(e.key) - 1]}"]`)?.click();
+  else if (['1', '2', '3'].includes(e.key)) $(`.tab-btn[data-tab="${['anime', 'media', 'livetv'][Number(e.key) - 1]}"]`)?.click();
   else if (e.key.toLowerCase() === 't' && watch) $('#theater')?.click();
   else if (e.key.toLowerCase() === 'i' && !watch) $('.hero .btn-info')?.click();
   else if (e.shiftKey && watch && (e.key === 'N' || e.key === 'P')) $(`#ep-nav .ep-step.${e.key === 'N' ? 'next' : 'prev'}`)?.click();
@@ -4656,6 +4825,8 @@ async function route() {
   else if (part === 'okey') await openOkey(params);
   else if (part === 'watch') await viewHome(v);
   else if (part === '18') {
+    // Gizli bölüm: kilit açılmadıysa kod istenir
+    if (!adultUnlocked()) { viewAdultLock(v); return; }
     if (parts[1] === 'video' && parts[2]) await viewAdultVideo(v, parts[2]);
     else await viewAdult(v);
   }
@@ -4686,6 +4857,7 @@ $$('.tab-btn').forEach(b => b.addEventListener('click', async ev => {
   const part = path.split('/').filter(Boolean)[0] || 'home';
   if (tab === 'livetv') { if (part !== 'canli') withTransition(ev, () => { location.hash = '#/canli'; }); return; }
   // +18 ayrı bir sayfadır (bölüm temasına bağlı değil); sekme yalnız oraya götürür.
+  // +18 sekmesi: kilit açık değilse kod ekranına götürür (adres yine #/18)
   if (tab === 'adult') { if (part !== '18') withTransition(ev, () => { location.hash = '#/18'; }); return; }
   if (tab === section && part !== 'canli' && part !== '18') return;
   await withTransition(ev, async () => {
@@ -4709,6 +4881,7 @@ function startApp() {
   if (booted) { route(); return; }
   booted = true;
   setSection(section);
+  syncAdultTab();
   Promise.all([
     loadGenres(),
     api('/api/status').then(s => { CLOUD = s.mode === 'cloud'; SUBS_ON = !!s.subs; document.documentElement.dataset.mode = CLOUD ? 'cloud' : 'local'; }).catch(() => { }),

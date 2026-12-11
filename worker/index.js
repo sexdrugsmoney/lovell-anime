@@ -1,7 +1,7 @@
 // LOVELL — Cloudflare Workers sürümü.
 // Statik dosyalar (dist/) Workers Static Assets ile, /api/* uçları bu betikle sunulur.
 // TMDB ve görseller Cloudflare üzerinden çekildiği için ziyaretçinin DNS'i önemli değildir.
-import {configure, browse, search, home, detail, trailer, episodes, airingWeek, GENRES, genresFor, dataErrors} from '../lib/catalog-core.js';
+import {configure, browse, search, home, detail, trailer, episodes, airingWeek, GENRES, MEDIA_GENRES, genresFor, dataErrors} from '../lib/catalog-core.js';
 import offlineEpisodes from '../src/data/offline-episodes.js';
 import {buildEmbeds, isTurkishSource, isTurkishEmbed, fetchRemoteSources, normalizeSources, fetchTrArchive, fetchTurkishSubs, fetchDubSources, fetchDizi78Embed, fetchHdFilmizleEmbed, fetchZenkaiiReanime, fetchAnimecixEmbed, fetchTurkanimeEmbed, fetchAnimelerEmbed, fetchDizifonEmbed} from '../lib/providers.js';
 import {handleHlsProxy, isHlsProxyPath} from '../lib/hls-proxy.js';
@@ -12,7 +12,8 @@ import {lookupMusic} from '../lib/music.js';
 import {searchManga, popularManga, mangaDetail, mangaChapters, chapterPages} from '../lib/readfy.js';
 import {submitSpeed, listSpeedBoard} from '../lib/speed.js';
 import {kvCommentStore, listComments, postComment, deleteComment} from '../lib/comments.js';
-import {searchAdult, adultEmbed, fetchXvideosStream, fetchDoedaStream} from '../lib/adult.js';
+import {searchAdult, adultEmbed, fetchXvideosStream, fetchDoedaStream, fetchDoedaFrame, fetchDoedaShelves, fetchDoedaCategory, fetchKopedaStream, fetchPizdeStream, azginItem, fetchDoedaRandom} from '../lib/adult.js';
+import {adultCodeOk} from '../lib/adult-gate.js';
 import trArchiveIndex from '../src/data/tr-archive-index.js';
 
 const ALLOWED_IMG_HOSTS = new Set(['s4.anilist.co', 's3.anilist.co', 'img.anili.st']);
@@ -291,6 +292,21 @@ async function api(url, env) {
   if (path === '/api/home') return json(await home(q.get('section')), 200, 300);
   if (path === '/api/week') return json(await airingWeek(), 200, 600);
   if (path === '/api/browse') return json(await browse({kind: q.get('kind'), genre: q.get('genre') || '', sort: q.get('sort') || 'popular', page: int(q.get('page')), q: q.get('q') || '', section: q.get('section')}), 200, 300);
+  // Rulet: rastgele tür + sayfa + başlık (film/dizi)
+  if (path === '/api/rulet') {
+    const kind = q.get('kind') === 'tv' ? 'tv' : 'movie';
+    const section = q.get('section') === 'anime' ? 'anime' : 'media';
+    const pool = (section === 'anime' ? GENRES : MEDIA_GENRES) || [];
+    const genre = pool.length ? pool[Math.floor(Math.random() * pool.length)].id : '';
+    for (let t = 0; t < 3; t++) {
+      const page = 1 + Math.floor(Math.random() * (t === 0 ? 20 : 8));
+      const data = await browse({kind, genre, sort: 'popular', page, section}).catch(() => null);
+      const items = (data?.items || []).filter(x => x?.id && x?.title);
+      if (!items.length) continue;
+      return json({item: items[Math.floor(Math.random() * items.length)], genre});
+    }
+    return json({error: 'Uygun başlık bulunamadı'}, 404);
+  }
   if (path === '/api/search') return json(await search(q.get('q'), q.get('section')), 200, 300);
   let m = path.match(/^\/api\/trailer\/(tv|movie|al)\/(\d{1,9})$/);
   if (m) return json(await trailer(m[1], m[2]), 200, 86400);
@@ -396,10 +412,30 @@ async function api(url, env) {
   // +18 arama: kaynak sitelerin kendi arama uçları; TMDB gerekmez. Sonuçlar gömülebilir iframe adresleridir.
   if (path === '/api/adult/search') {
     const qq = String(q.get('q') || '').trim();
-    if (!qq) return json({site: 'adult', items: []});
     const sites = String(q.get('sites') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 5);
-    const items = await searchAdult(qq, {sites, page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => []);
+    const cat = String(q.get('cat') || '').replace(/[^a-z0-9-]/g, '');
+    if (!qq && !cat) return json({site: 'adult', items: []});
+    const items = cat
+      ? await fetchDoedaCategory(cat, {page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => [])
+      : await searchAdult(qq, {sites, page: int(q.get('page')), limit: Math.min(48, int(q.get('limit'), 24))}).catch(() => []);
     return json({site: 'adult', query: qq, items}, 200, 600);
+  }
+  // +18 vitrin: aramasız kategori rafları (Doeda). Türkçe içerik en başta.
+  if (path === '/api/adult/home') {
+    const shelves = await fetchDoedaShelves({perShelf: Math.min(18, int(q.get('per'), 12))}).catch(() => []);
+    return json({site: 'adult', shelves}, 200, 600);
+  }
+  if (path === '/api/adult/random') {
+    const item = await fetchDoedaRandom({}).catch(() => null);
+    if (!item) return json({error: 'Video bulunamadı'}, 404);
+    return json({site: 'adult', item});
+  }
+  // Oynatıcı çerçevesi: komple site sayfası değil, yalnız video oynatıcısı (Doeda → jetplayer).
+  m = path.match(/^\/api\/adult\/frame\/([a-z0-9-]+)$/);
+  if (m) {
+    const src = await fetchDoedaFrame({slug: m[1]}).catch(() => '');
+    if (!src) return json({error: 'Oynatıcı bulunamadı'}, 404);
+    return json({url: src}, 200, 3600);
   }
   // Tek video kaydı (paylaşılan bağlantıyla açılan oynatıcı): doğrudan akış da varsa 'sources' alanında döner.
   m = path.match(/^\/api\/adult\/video\/([a-z0-9-]+)$/);
@@ -408,14 +444,21 @@ async function api(url, env) {
     const vid = rest.join('-');
     const embed = adultEmbed({site: siteId, id: vid});
     if (!embed) return json({error: 'Video bulunamadı'}, 404);
+    if (siteId === 'azgin') {
+      const item = await azginItem(vid).catch(() => null);
+      return json({site: siteId, embed: {...embed, ...(item || {})}, frame: null, sources: []});
+    }
+    const frame = siteId === 'doeda' ? await fetchDoedaFrame({slug: vid}).catch(() => '') : '';
       let streams = siteId === 'xvideos' ? await fetchXvideosStream({id: vid}).catch(() => []) : [];
+    if (siteId === 'kopeda') streams = await fetchKopedaStream({slug: vid}).catch(() => []);
+    if (siteId === 'pizde') streams = await fetchPizdeStream({slug: vid}).catch(() => []);
       if (siteId === 'doeda') {
         // Doeda akışı referer ister: imzalı geçitten geçirilir, oynatıcı doğrudan oynatır.
         const secret = proxySecret(env);
         const raw = await fetchDoedaStream({slug: vid}).catch(() => []);
         streams = secret ? await Promise.all(raw.map(async s => ({...s, url: url.origin + await proxyPath(secret, s.url, s.referer), proxied: true}))) : [];
       }
-    return json({site: siteId, embed, sources: streams}, 200, 3600);
+    return json({site: siteId, embed, frame: frame || null, sources: streams}, 200, 3600);
   }
   if (path === '/api/readfy/search') return json(await searchManga(q.get('q')));
   if (path === '/api/readfy/popular') return json(await popularManga(q.get('offset')), 200, 600);
@@ -585,6 +628,17 @@ export default {
       const next = /^\/[A-Za-z0-9/_\-?=&.]*$/.test(String(body.next || '')) && !String(body.next).startsWith('//') ? String(body.next) : '/';
       const ticket = await okeyTicket(env.OKEY_SECRET, {h: hash, aud: 'okey', exp: Date.now() + 120000});
       return json({url: `${env.OKEY_URL || 'https://okey.lovell.love'}/api/sso?t=${encodeURIComponent(ticket)}&next=${encodeURIComponent(next)}`});
+    }
+    // +18 gizli kapı: kod anahtara bağlıdır (bkz. lib/adult-gate.js)
+    if (url.pathname === '/api/adult/gate') {
+      if (request.method !== 'POST') return json({error: 'Desteklenmeyen istek'}, 405);
+      if (String(env.ADULT_PUBLIC || '') === '1') return json({ok: true});
+      const text = await request.text();
+      let body = {};
+      try { body = text ? JSON.parse(text) : {}; } catch { return json({error: 'Geçersiz JSON'}, 400); }
+      const hash = await hashKey(requestKey(request.headers.get('x-lovell-key'), request.headers.get('cookie')));
+      const ok = await adultCodeOk(env, hash, body?.code);
+      return ok ? json({ok: true}) : json({error: 'Kod yanlış'}, 403);
     }
     if (url.pathname === '/api/music/lookup') {
       if (request.method !== 'POST') return json({error: 'Desteklenmeyen istek'}, 405);

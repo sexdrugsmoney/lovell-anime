@@ -36,7 +36,7 @@ if (run(['deploy']).code !== 0) { console.error('\nYayın başarısız oldu. Yuk
 
 step('TMDB anahtarı Worker\'a gizli olarak yükleniyor');
 const secrets = Object.fromEntries(
-  ['TMDB_READ_TOKEN', 'TMDB_API_KEY', 'TMDB_FALLBACK_URL', 'CINEPRO_URL', 'VIDRIFT_BRAND', 'VIDRIFT_COLOR', 'VIDRIFT_LOGO', 'ADMIN_PATH', 'ADMIN_PASSWORD']
+  ['TMDB_READ_TOKEN', 'TMDB_API_KEY', 'TMDB_FALLBACK_URL', 'CINEPRO_URL', 'VIDRIFT_BRAND', 'VIDRIFT_COLOR', 'VIDRIFT_LOGO', 'ADMIN_PATH', 'ADMIN_PASSWORD', 'ADULT_SALT', 'ADULT_PUBLIC']
     .map(k => [k, process.env[k]?.trim()])
     .filter(([, v]) => v)
 );

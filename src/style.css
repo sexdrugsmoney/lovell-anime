@@ -1191,7 +1191,7 @@ body { transition: background-color .3s ease, color .3s ease; }
 
 /* ---------- Bölüm değiştirici ---------- */
 .tab-bar {
-  position: relative; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: relative; display: grid; grid-template-columns: repeat(3, 1fr);
   padding: 3px; margin: 0 4px 0 -12px; flex: none;
   background: var(--bg-2); border: 1px solid var(--line); border-radius: 999px;
   transition: border-color var(--transition-normal), background var(--transition-normal);
@@ -1207,7 +1207,7 @@ body { transition: background-color .3s ease, color .3s ease; }
 }
 .tab-bar:hover::before { opacity: 1; }
 .tab-glider {
-  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 4);
+  position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3);
   border-radius: 999px; background: var(--grad);
   transform: translateX(calc(var(--i, 0) * 100%));
   transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), background .3s, box-shadow .3s;
@@ -1227,6 +1227,8 @@ body { transition: background-color .3s ease, color .3s ease; }
 .tab-btn[data-tab="media"] svg path { fill: currentColor; stroke: none; }
 .tab-btn[data-tab="livetv"] svg .ln { fill: none; stroke: currentColor; }
 .tab-btn[data-tab="adult"] svg path { fill: currentColor; stroke: none; }
+/* Gizli bölüm: sekme yalnız kilit açıldıktan sonra görünür */
+:root:not([data-adult="1"]) .tab-btn[data-tab="adult"] { display: none; }
 .tab-btn:hover { color: var(--text); }
 .tab-btn:hover svg { transform: scale(1.1); }
 .tab-btn.active, .tab-btn[aria-selected="true"] { color: #fff; }
@@ -3316,7 +3318,7 @@ html[data-app="watch"] .page-home > .shelf:nth-child(n+4) { content-visibility: 
 :root[data-app="watch"] .top .tab-btn.active, :root[data-app="watch"] .top .tab-btn[aria-selected="true"] { color: #fff; }
 /* Seçili olanın arkasındaki kayan parça: kırmızı tonlu cam */
 :root[data-app="watch"] .top .tab-glider {
-  top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4);
+  top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 3);
   background: linear-gradient(180deg, rgba(255, 120, 130, .42), rgba(220, 44, 63, .30));
   border: 1px solid rgba(255, 255, 255, .28);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -8px 16px -10px rgba(120, 0, 16, .6), 0 6px 20px -8px rgba(220, 44, 63, .75);
@@ -3515,6 +3517,11 @@ main:focus, main:focus-visible { box-shadow: none; outline: none; }
   width: var(--gw);
   transform: translateX(var(--gx, 0px));
   transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), width .45s cubic-bezier(.3, 1.4, .5, 1), background .3s, box-shadow .3s;
+}
+:root .tab-bar.glider-hidden .tab-glider,
+:root[data-app="watch"] .top .tab-bar.glider-hidden .tab-glider {
+  opacity: 0;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   :root .tab-bar.glider-ready .tab-glider,
@@ -3720,6 +3727,20 @@ html[data-app="hub"] .hub-card[data-tool="watch"] .hub-go { background: rgba(255
 
 /* ---------------- +18 sekmesi ---------------- */
 .adult-page { padding-bottom: 60px; }
+.adult-lock {
+  display: grid; gap: 12px; max-width: 420px; margin: 48px auto 0; padding: 28px 26px;
+  border-radius: 22px; background: var(--g-panel, var(--bg-2)); border: 1px solid var(--g-line, var(--line-2));
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .75);
+}
+.adult-lock h1 { font-size: clamp(24px, 4vw, 32px); letter-spacing: -.02em; margin: 2px 0 0; }
+.adult-lock .adult-sub { margin-bottom: 4px; }
+.adult-lock input {
+  width: 100%; height: 46px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--line-2); background: var(--bg-2); color: var(--text); font-size: 15px;
+}
+.adult-lock input:focus { outline: none; border-color: var(--peach, var(--red)); }
+.adult-lock-err { min-height: 18px; color: #ff6b7a; font-size: 13px; margin: 0; }
+.adult-lock .btn { justify-self: start; }
 .adult-head { padding: 22px 0 6px; border-bottom: 1px solid var(--line); margin-bottom: 22px; }
 .adult-head h1 { font-size: clamp(28px, 5vw, 40px); letter-spacing: -.02em; margin: 6px 0 8px; }
 .adult-badge {
@@ -3741,6 +3762,38 @@ html[data-app="hub"] .hub-card[data-tool="watch"] .hub-go { background: rgba(255
 }
 .adult-sites .chip.on { background: var(--bg-3); color: var(--text); border-color: var(--red); }
 .adult-count { color: var(--dim); font-size: 13px; margin-bottom: 12px; }
+/* Vitrin rafları */
+.adult-shelf { margin-bottom: 26px; }
+.adult-shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.adult-shelf-head h2 { font-size: 15px; letter-spacing: .01em; }
+.adult-shelf-head .btn { flex: none; font-size: 12px; }
+.adult-row {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr);
+  gap: 12px; overflow-x: auto; scroll-snap-type: x proximity;
+  padding-bottom: 6px; scrollbar-width: thin;
+}
+.adult-row > * { scroll-snap-align: start; }
+.adult-cat-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.adult-cat-head h2 { font-size: 18px; }
+.adult-more { display: flex; justify-content: center; margin-top: 22px; }
+.adult-roulette { margin-top: 12px; }
+.adult-score {
+  position: absolute; top: 8px; right: 8px; padding: 2px 7px; border-radius: 6px;
+  font-size: 11px; font-weight: 800; background: var(--grad); color: #fff;
+}
+.adult-desc {
+  margin-top: 4px; font-size: 12px; color: var(--dim); line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* Rulet kartı */
+.rulet-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+  margin: 34px 0 8px; padding: 20px 22px; border-radius: 16px;
+  border: 1px solid var(--line-2); background: var(--bg-2);
+}
+.rulet-card h2 { font-size: 20px; margin: 2px 0 6px; }
+.rulet-card p { color: var(--dim); font-size: 14px; max-width: 46ch; }
+.rulet-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .adult-grid {
   display: grid; gap: 18px 14px;
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));

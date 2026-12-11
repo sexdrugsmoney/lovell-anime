@@ -1,6 +1,7 @@
 import {test, before} from 'node:test';
 import assert from 'node:assert/strict';
-import {kvProfileStore, profileRequest} from '../lib/profiles.js';
+import {kvProfileStore, profileRequest, hashKey} from '../lib/profiles.js';
+import {adultCode} from '../lib/adult-gate.js';
 
 // Cloudflare Worker sürümü: TMDB'ye Bearer jetonla gider, görselleri vekiller, statik dosyaları ASSETS'e bırakır.
 const seen = [];
@@ -170,4 +171,15 @@ test('katalog yanıtları edge önbelleğinden gelir; anahtarsız istek ve no-st
   } finally {
     delete globalThis.caches;
   }
+});
+
+test('Worker +18 kapısı anahtar özetinden türetilen kodu doğrular', async () => {
+  const rawKey = decodeURIComponent(pass.replace(/^lovell_pass=/, ''));
+  const hash = await hashKey(rawKey);
+  const code = await adultCode(env, hash);
+  const bad = await worker.fetch(new Request('https://lovell.example.workers.dev/api/adult/gate', {method: 'POST', headers: {cookie: pass, 'content-type': 'application/json'}, body: JSON.stringify({code: 'yanlis'})}), env);
+  assert.equal(bad.status, 403);
+  const ok = await worker.fetch(new Request('https://lovell.example.workers.dev/api/adult/gate', {method: 'POST', headers: {cookie: pass, 'content-type': 'application/json'}, body: JSON.stringify({code})}), env);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), {ok: true});
 });

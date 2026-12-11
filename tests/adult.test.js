@@ -1,6 +1,7 @@
 import {test, afterEach} from 'node:test';
 import assert from 'node:assert/strict';
-import {ADULT_SITES, adultEmbed, searchAdult, searchPornhub, searchXvideos, searchDoeda, fetchXvideosStream, fetchDoedaStream, resetAdultState} from '../lib/adult.js';
+import {ADULT_SITES, adultEmbed, searchAdult, searchPornhub, searchXvideos, searchDoeda, searchKopeda, searchAzgin, azginItem, fetchXvideosStream, fetchDoedaStream, fetchDoedaFrame, fetchDoedaCategory, fetchDoedaRandom, fetchKopedaStream, resetAdultState} from '../lib/adult.js';
+import {adultCode, adultCodeOk} from '../lib/adult-gate.js';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; resetAdultState(); });
@@ -121,6 +122,104 @@ test('Doeda akışı jetplayer ajax ucundan MP4 çıkarır, referer jetplayer ol
   assert.equal(list[0].url, 'https://s1.jetplayer.net/2026/x.mp4');
   assert.equal(list[0].referer, 'https://jetplayer.net/');
   assert.deepEqual(await fetchDoedaStream({slug: 'kisa'}), []);   // kısa kimlik
+});
+
+test('Doeda çerçevesi komple siteyi değil jetplayer oynatıcısını verir', async () => {
+  globalThis.fetch = async () => new Response(
+    '<iframe src="https://jetplayer.net/jet/play.php?vid=0a7d4226c017c081fcbb79424d1768e5"></iframe>',
+  );
+  const src = await fetchDoedaFrame({slug: 'turk-cuckold-compilation'});
+  assert.equal(src, 'https://jetplayer.net/jet/play.php?vid=0a7d4226c017c081fcbb79424d1768e5');
+  assert.ok(!/doeda\.one\/turk/.test(src));
+  assert.equal(await fetchDoedaFrame({slug: 'kisa'}), '');
+});
+
+test('Doeda kategori sayfasından kart çıkarır, kategori önekini eler', async () => {
+  globalThis.fetch = async url => {
+    assert.match(String(url), /doeda\.one\/category\/amator-101\//);
+    return new Response(`
+      <div class="thumb"><a class="clip-link" data-id="67485" title="Türk Kızı" href="https://www.doeda.one/turk-kizi-video-bir/">
+        <span class="clip"><img src="https://www.doeda.one/wp-content/uploads/2026/12/x-320x180.jpg"></span></a></div>
+      <a class="clip-link" title="İkinci" href="https://www.doeda.one/ikinci-video-iki/">
+        <img src="https://www.doeda.one/wp-content/uploads/2026/12/y-320x180.jpg"></a>`);
+  };
+  const list = await fetchDoedaCategory('amator-101', {limit: 5});
+  assert.equal(list.length, 2);
+  assert.equal(list[0].url, 'https://www.doeda.one/turk-kizi-video-bir/');
+  assert.equal(list[0].thumb, 'https://www.doeda.one/wp-content/uploads/2026/12/x.jpg');   // boyut eki atılır
+  assert.equal(list[0].name, 'Doeda · Türk Kızı');
+});
+
+test('gizli kapı kodu anahtara bağlıdır: aynı anahtar aynı, başka anahtar farklı kod', async () => {
+  const a = await adultCode({}, 'abcdefghjk');
+  const b = await adultCode({}, 'abcdefghjk');
+  const c = await adultCode({}, 'zyxwvutsrq');
+  assert.equal(a, b);
+  assert.notEqual(a, c);
+  assert.match(a, /^[a-z2-9]{5}-[a-z2-9]{5}$/);   // I/O/0/1 yok
+  assert.equal(await adultCode({}, ''), '');
+  // doğrulama büyük/küçük harf ve tireden bağımsız
+  assert.equal(await adultCodeOk({}, 'abcdefghjk', a), true);
+  assert.equal(await adultCodeOk({}, 'abcdefghjk', a.toUpperCase().replace('-', '')), true);
+  assert.equal(await adultCodeOk({}, 'abcdefghjk', 'yanlis-kod'), false);
+  assert.equal(await adultCodeOk({}, '', a), false);
+  // tuz değişince kod da değişir
+  assert.notEqual(await adultCode({ADULT_SALT: 'baska'}, 'abcdefghjk'), a);
+});
+
+test('Kopeda araması /video/ adresli kartları toplar, akışı HLS e çevirir', async () => {
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    if (u.includes('/?s=')) {
+      return new Response('<a class="clip-link" data-id="1" title="Türk Kızı" href="https://www.kopeda.com/video/turk-kizi-video-bir/">'
+        + '<img src="https://cdn.kopeda.com/wp-content/uploads/2026/12/x-330x185.jpg"></a>');
+    }
+    if (u.endsWith('/video/turk-kizi-video-bir/')) {
+      return new Response('<iframe src="/pornolar/ks1.html"></iframe>');
+    }
+    if (u.includes('/pornolar/ks1.html')) {
+      return new Response(`var API_URL = "https://api.example/url.php?id=ks1";`);
+    }
+    if (u.includes('api.example')) return new Response(JSON.stringify({url: 'https://cdn.example/x.m3u8'}));
+    return new Response('', {status: 404});
+  };
+  const list = await searchKopeda('turk');
+  assert.equal(list.length, 1);
+  assert.equal(list[0].url, 'https://www.kopeda.com/video/turk-kizi-video-bir/');
+  const streams = await fetchKopedaStream({slug: list[0].id.replace(/^kopeda-/, '')});
+  assert.equal(streams.length, 1);
+  assert.equal(streams[0].url, 'https://cdn.example/x.m3u8');
+  assert.equal(streams[0].type, 'hls');
+});
+
+test('Azgın gönderisi gofile bağlantısı, görsel, açıklama ve puanla döner', async () => {
+  globalThis.fetch = async () => new Response(`
+    <title>Evli Çift - Azgın Kızlar</title>
+    <meta property="og:image" content="https://azginkizlar.com/wp-content/uploads/2026/12/x.png">
+    <meta name="description" content="Açıklama metni">
+    <p>Boşalma Keyfi: 7.7/10</p><a href="https://gofile.io/d/49oOK902">İfşaya Git</a>`);
+  const item = await azginItem('turk-ifsa-evli-cift');
+  assert.equal(item.gofile, 'https://gofile.io/d/49oOK902');
+  assert.equal(item.score, '7.7');
+  assert.equal(item.link, true);
+  assert.equal(item.thumb, 'https://azginkizlar.com/wp-content/uploads/2026/12/x.png');
+  assert.ok(item.desc.length > 5);
+});
+
+test('gofile bağlantısı olmayan Azgın gönderisi elenir', async () => {
+  globalThis.fetch = async () => new Response('<title>Boş</title><p>açıklama</p>');
+  assert.equal(await azginItem('bir-gonderi-adi'), null);
+});
+
+test('rulet rastgele kategori sayfasından tek video döner', async () => {
+  globalThis.fetch = async url => {
+    assert.match(String(url), /doeda\.one\/category\//);
+    return new Response('<a class="clip-link" title="Rastgele Video" href="https://www.doeda.one/rastgele-bir-video-adi/">'
+      + '<img src="https://www.doeda.one/wp-content/uploads/x-320x180.jpg"></a>');
+  };
+  const item = await fetchDoedaRandom({shelves: ['turk-101', 'milf']});
+  assert.equal(item.url, 'https://www.doeda.one/rastgele-bir-video-adi/');
+  assert.ok(item.cat === 'turk-101' || item.cat === 'milf');
 });
 
 test('kayıt defterindeki her sitenin embed üreticisi ve etiketi var', () => {
